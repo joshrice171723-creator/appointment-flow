@@ -1,0 +1,73 @@
+x-app: &app
+  build: .
+  image: appointment-flow:local
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: provisioner
+      POSTGRES_PASSWORD: local-setup-only
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U provisioner -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  setup:
+    <<: *app
+    command: ["bundle", "exec", "ruby", "bin/setup.rb"]
+    environment:
+      APP_ADMIN_URL: postgresql://provisioner:local-setup-only@db/postgres
+      PMS_ADMIN_URL: postgresql://provisioner:local-setup-only@db/apex_replica
+      PMS_READER_URL: postgresql://pms_reader:local-reader@db/apex_replica
+      DENTAL_DATABASE_URL: postgresql://flow_app:local-app@db/apex_flow
+    depends_on:
+      db:
+        condition: service_healthy
+
+  app:
+    <<: *app
+    ports:
+      - "127.0.0.1:${PORT:-8174}:8174"
+    environment:
+      PMS_READER_URL: postgresql://pms_reader:local-reader@db/apex_replica
+      DENTAL_DATABASE_URL: postgresql://flow_app:local-app@db/apex_flow
+      RUN_REMINDERS: "1"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "ruby", "-rsocket", "-e", "TCPSocket.new('127.0.0.1',8174).close"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  test:
+    <<: *app
+    profiles: ["test"]
+    command: ["bundle", "exec", "ruby", "test/all.rb"]
+    environment:
+      APP_ADMIN_URL: postgresql://provisioner:local-setup-only@db/postgres
+      PMS_READER_URL: postgresql://pms_reader:local-reader@db/apex_replica
+      DENTAL_DATABASE_URL: postgresql://flow_app:local-app@db/apex_flow_test
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scale:
+    <<: *app
+    profiles: ["scale"]
+    command: ["bundle", "exec", "ruby", "bin/benchmark.rb"]
+    environment:
+      APP_ADMIN_URL: postgresql://provisioner:local-setup-only@db/postgres
+      PMS_READER_URL: postgresql://pms_reader:local-reader@db/apex_replica
+      DENTAL_DATABASE_URL: postgresql://flow_app:local-app@db/apex_flow
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  database:

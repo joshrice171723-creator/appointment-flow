@@ -1,0 +1,150 @@
+class ReceiveReply
+  MAX_REPLY_LENGTH = 1000
+  MAX_REQUEST_KEY_LENGTH = 100
+  SMS_REPLY_LOOKBACK = 48.hours
+
+  def initialize(now:)
+    @now = now
+    @contacts = ContactPolicy.new(now)
+    @follow_ups = FollowUpWorkflow.new(now: now)
+  end
+
+  def reply(visit:, text:, receipt:, request_key:)
+    validate_input!(text, request_key)
+
+    ApplicationRecord.transaction do
+      Database.lock_clinic(visit.clinic_id)
+      Database.lock_request(request_key)
+      if ActivityEvent.exists?(request_key: request_key)
+        "Reply already recorded."
+      else
+        process(visit, text: text, receipt: receipt, request_key: request_key)
+      end
+    end
+  end
+
+  private
+
+  def validate_input!(text, request_key)
+    unless text.present? && text.length <= MAX_REPLY_LENGTH && request_key.present? && request_key.length <= MAX_REQUEST_KEY_LENGTH
+      raise ReminderFlow::Conflict, "Enter a reply of up to 1,000 characters."
+    end
+
+  end
+
+  def process(visit, text:, receipt:, request_key:)
+    if receipt.channel == "SMS" && text.casecmp?("STOP") && receipt.destination
+      return stop_texts(visit, text, receipt: receipt, request_key: request_key)
+    end
+
+    candidate_ids = reply_candidate_ids(visit, receipt)
+    candidates = current_candidates(visit.clinic_id, candidate_ids)
+    if candidates.empty?
+      return save_late_reply(visit, text, candidate_ids: candidate_ids, receipt: receipt, request_key: request_key)
+    end
+
+    contact = @contacts.for_visit(visit)
+    one_matching_visit = candidate_ids == [visit.id] && candidates.first.id == visit.id
+    unless one_matching_visit && contact && matches_reply_recipient?(visit, contact, receipt)
+      return request_matching_review(candidates, text, receipt: receipt, request_key: request_key)
+    end
+
+    if can_auto_confirm?(visit, text, contact) && confirm_reply(visit, text, receipt: receipt, request_key: request_key)
+      return "Appointment confirmed."
+    end
+
+    request_patient_review(visit, text, receipt: receipt, request_key: request_key)
+  end
+
+  def stop_texts(visit, text, receipt:, request_key:)
+    OptOut.insert_all([{ clinic_id: visit.clinic_id, destination: receipt.destination }])
+    record_reply("opt_out", text, visit_id: visit.id, receipt: receipt, request_key: request_key)
+    "Texts stopped for this number."
+  end
+
+  def current_candidates(clinic_id, candidate_ids)
+    Visit.current.for_clinic(clinic_id).where(id: candidate_ids).with_context
+      .select { |candidate| candidate.current_reply_target?(now: @now) }
+  end
+
+  def save_late_reply(visit, text, candidate_ids:, receipt:, request_key:)
+    attributed_visit = visit.id if receipt.channel == "Email" && candidate_ids == [visit.id]
+    record_reply("late_reply", text, visit_id: attributed_visit, receipt: receipt, request_key: request_key)
+    "Reply saved to message history."
+  end
+
+  def request_matching_review(candidates, text, receipt:, request_key:)
+    record_reply("ambiguous_reply", text, receipt: receipt, request_key: request_key)
+    case_ids = candidates.map do |candidate|
+      @follow_ups.issue(candidate, "ambiguous_reply", "Match this reply to the right appointment.", reopen: true)
+    end.uniq
+    case_ids.each do |case_id|
+      ActivityEvent.record(actor: "Reply review", kind: "ambiguous_reply", body: text, at: @now, case_id: case_id)
+    end
+    "Reply sent to Needs attention."
+  end
+
+  def can_auto_confirm?(visit, text, contact)
+    affirmative?(text) && !@contacts.hold(visit, contact: contact) && !SourceSync.status["stale"]
+  end
+
+  def confirm_reply(visit, text, receipt:, request_key:)
+    visit.confirm!(actor: "Patient", at: @now)
+    record_reply("confirmation", text, visit_id: visit.id, receipt: receipt, request_key: request_key)
+    true
+  rescue ReminderFlow::Conflict
+    # A pending PMS change requires staff review, even for a clear YES.
+    false
+  end
+
+  def request_patient_review(visit, text, receipt:, request_key:)
+    case_id = @follow_ups.issue(visit, "patient", "Review patient reply: #{text}", reopen: true)
+    record_reply("reply", text, case_id: case_id, visit_id: visit.id, receipt: receipt, request_key: request_key)
+    "Reply sent to Needs attention."
+  end
+
+  def affirmative?(text)
+    text.strip.downcase.sub(/[!.]+\z/, "").in?(%w[yes yeah ya sí si])
+  end
+
+  def record_reply(kind, text, receipt:, request_key:, case_id: nil, visit_id: nil)
+    ActivityEvent.record(
+      actor: "Patient", kind: kind, body: text, at: @now,
+      case_id: case_id, visit_id: visit_id, message_id: receipt.id, request_key: request_key
+    )
+  end
+
+  def matches_reply_recipient?(visit, contact, receipt)
+    destination = if receipt.channel == "SMS"
+      @contacts.phone(receipt.destination)
+    else
+      @contacts.address(receipt.destination)
+    end
+    expected = receipt.channel == "SMS" ? contact.phone : contact.email
+    recipient_id = receipt.recipient_id || receipt.patient_id
+    return false unless destination && expected == destination && contact.id == recipient_id
+
+    peers = ContactProfilesQuery.call(visit.clinic_id).reject { |patient| patient.id == visit.patient_id }
+    peers.none? do |patient|
+      peer_contact = @contacts.recipient(
+        patient: patient, permission: patient.contact_permission_for(visit.clinic_id), timezone: visit.timezone
+      )
+      peer_destination = receipt.channel == "SMS" ? peer_contact&.phone : peer_contact&.email
+      peer_destination&.casecmp?(destination)
+    end
+  end
+
+  def reply_candidate_ids(visit, receipt)
+    return receipt.items.distinct.pluck(:visit_id) unless receipt.channel == "SMS"
+
+    # A delayed YES can refer to a recently ended or superseded visit.
+    zone = Time.find_zone(visit.timezone)
+    local_now = zone ? @now.in_time_zone(zone) : @now.utc
+    cutoff = (local_now - SMS_REPLY_LOOKBACK).strftime("%F %T")
+    messages = Message.sent.where(
+      clinic_id: visit.clinic_id, channel: "SMS", sender: receipt.sender, destination: receipt.destination
+    )
+    candidates = Visit.where(id: MessageItem.where(message_id: messages.select(:id)).select(:visit_id))
+    candidates.where(start_at: cutoff..).or(candidates.where(id: visit.id)).pluck(:id)
+  end
+end

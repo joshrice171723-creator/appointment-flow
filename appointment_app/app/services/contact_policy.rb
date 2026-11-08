@@ -1,0 +1,112 @@
+class ContactPolicy
+  ADULT_AGE_YEARS = 18
+  MAX_EMAIL_BYTES = 254
+  MAX_EMAIL_LOCAL_BYTES = 64
+
+  def initialize(now)
+    @now = now
+  end
+
+  attr_reader :now
+
+  def phone(value)
+    separator = /[[:blank:]]*(?:[.\-\u2010-\u2013][[:blank:]]*)?/
+    us_number = /
+      \A [[:blank:]]*
+      (?: \+?1 #{separator} )?
+      (?: \([2-9][0-9]{2}\) | [2-9][0-9]{2} ) #{separator}
+      [2-9][0-9]{2} #{separator} [0-9]{4}
+      [[:blank:]]* \z
+    /x
+    number = value.to_s
+    return unless us_number.match?(number)
+
+    "+1#{number.delete("^0-9").delete_prefix("1")}"
+  end
+
+  def address(value)
+    email = value.to_s.gsub(/\A[[:blank:]]+|[[:blank:]]+\z/, "")
+    return unless email.bytesize <= MAX_EMAIL_BYTES && email.match?(URI::MailTo::EMAIL_REGEXP)
+
+    local, domain = email.split("@", 2)
+    return if local.bytesize > MAX_EMAIL_LOCAL_BYTES || local.start_with?(".") || local.end_with?(".") || local.include?("..")
+    return unless domain.include?(".")
+
+    "#{local}@#{domain.downcase}"
+  end
+
+  # Only the selected adult's normalized channels leave this policy.
+  Recipient = Data.define(:id, :name, :phone, :email, :language, :phone_on_file)
+
+  def recipient(patient:, permission:, timezone:)
+    zone = Time.find_zone(timezone)
+    return unless patient && zone
+
+    today = now.in_time_zone(zone).to_date
+    return unless patient.birthdate && patient.birthdate <= today
+
+    adult_cutoff = today << (ADULT_AGE_YEARS * 12)
+    adult = if patient.birthdate <= adult_cutoff
+      patient
+    else
+      authorized_guarantor(patient, permission, adult_cutoff)
+    end
+    return unless adult
+
+    Recipient.new(
+      id: adult.id,
+      name: (adult.display_name if adult.id != patient.id),
+      phone: phone(adult.wireless_phone),
+      email: address(adult.email),
+      language: adult.preferred_language,
+      phone_on_file: adult.wireless_phone
+    )
+  end
+
+  HOLD_MESSAGES = {
+    patient_mapping: "Patient mapping needs review.",
+    appointment_time: "Appointment time needs review.",
+    missing_age: "Verify the patient's age and authorized contact.",
+    authorized_adult: "Verify an authorized adult before contacting this patient.",
+    no_contact: "No valid phone or email on file.",
+    language: "Arrange a conversation in the patient's preferred language."
+  }.freeze
+
+  def for_visit(visit)
+    recipient(patient: visit.patient, permission: visit.contact_permission, timezone: visit.timezone)
+  end
+
+  def hold_code(visit, contact: for_visit(visit))
+    return :patient_mapping unless visit.patient
+    return :appointment_time if !visit.starts_at || visit.start_at.sunday?
+    return :missing_age unless visit.patient.birthdate
+    return :authorized_adult unless contact
+    return :no_contact unless contact.phone || contact.email
+
+    :language unless MessageTemplates.new.message_language(contact.language)
+  end
+
+  def hold(visit, **options)
+    HOLD_MESSAGES[hold_code(visit, **options)]
+  end
+
+  def destinations(visit, contact:, opt_outs:)
+    channels = {}
+    if contact.phone && visit.sms_permitted? && !opt_outs.include?(contact.phone)
+      channels["SMS"] = contact.phone
+    end
+    channels["Email"] = contact.email if contact.email && visit.email_permitted?
+    channels
+  end
+
+  private
+
+  def authorized_guarantor(patient, permission, adult_cutoff)
+    guardian = permission&.authorized_guarantor
+    return unless guardian && guardian.id == patient.guarantor_id
+    return if guardian.id == patient.id
+    return unless guardian.birthdate && guardian.birthdate <= adult_cutoff
+
+    guardian
+  end
+end

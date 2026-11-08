@@ -1,0 +1,13 @@
+**/.git
+**/node_modules
+**/.bundle
+**/log
+**/tmp
+**/public/application.js
+.pgdata
+.venv
+.env*
+graft
+pms_api
+*.zip
+*.pdf

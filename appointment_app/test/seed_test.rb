@@ -1,0 +1,99 @@
+require_relative "test_helper"
+
+class SeedTest < Minitest::Test
+  def test_seeded_opt_out_has_a_stop_reply_and_keeps_email_available
+    Database.open do |db|
+      db.transaction do
+        flow = ReminderFlow.new(db)
+        flow.restore_demo
+        permissions = ContactPermission.where(clinic_id: 1)
+        assert_empty permissions.where(sms: false).or(permissions.where(email: false))
+        opt_out = OptOut.sole
+        event = ActivityEvent.find_by!(request_key: "seed-stop")
+        receipt = event.message
+        assert_equal "STOP", event.body
+        assert_equal "Patient", event.actor
+        assert_equal "opt_out", event.kind
+        assert_equal "SMS", receipt.channel
+        assert_equal "sent", receipt.status
+        assert_equal opt_out.clinic_id, receipt.clinic_id
+        assert_equal opt_out.destination, receipt.destination
+        assert_operator event.created_at, :>=, receipt.created_at
+        assert_equal event.visit_id, receipt.visits.sole.id
+        assert_empty Message.sent.where(channel: "SMS", clinic_id: opt_out.clinic_id,
+          destination: opt_out.destination).where("created_at > ?", event.created_at)
+        policy = ContactPolicy.new(TEST_NOW)
+        contact = policy.for_visit(event.visit)
+        channels = policy.destinations(event.visit, contact: contact, opt_outs: [opt_out.destination])
+        refute channels.key?("SMS")
+        assert_equal contact.email, channels.fetch("Email")
+        assert_equal [[161, 190, true, true], [167, 191, true, true]],
+          permissions.where(patient_id: [161, 167]).order(:patient_id)
+            .pluck(:patient_id, :authorized_guarantor_id, :sms, :email)
+      end
+    end
+  end
+
+  def test_history_is_consistent_with_staff_work_and_exposure
+    abort "Use a disposable app database ending in _test." unless URI(ENV.fetch("DENTAL_DATABASE_URL")).path.end_with?("_test")
+    Database.open do |db|
+      db.transaction do
+        flow = ReminderFlow.new(db)
+        flow.restore_demo
+        assert_equal [
+          [102, "NO"],
+          [101162, "Maybe? Which visit is this for?"],
+          [101167, "Yes, but call me."]
+        ], flow.execute_sql_rows(<<~SQL).map { |row| row.values_at("appointment_id", "body") }
+          SELECT v.appointment_id,e.body FROM desk.cases k
+          JOIN desk.issues i ON i.case_id=k.id AND i.code='patient' AND i.resolved_at IS NULL
+          JOIN desk.visits v ON v.id=i.visit_id AND v.current AND v.confirmed_at IS NULL
+          JOIN desk.events e ON e.case_id=k.id AND e.visit_id=v.id AND e.kind='reply'
+          WHERE k.state='attention' ORDER BY v.appointment_id
+        SQL
+        missing = flow.execute_sql_first_row(<<~SQL).fetch("count")
+          SELECT count(*) FROM desk.events e JOIN desk.visits v ON v.id=e.visit_id
+          WHERE e.actor='Patient' AND e.kind='reply' AND v.start_at<'2026-11-05'
+            AND (e.case_id IS NULL OR NOT EXISTS (
+              SELECT 1 FROM desk.issues i WHERE i.case_id=e.case_id AND i.visit_id=v.id AND i.resolved_at IS NOT NULL
+            ))
+        SQL
+        assert_equal 0, missing
+        assert_operator 10, :<, flow.execute_sql_first_row("SELECT count(*) FROM desk.cases WHERE state='resolved'").fetch("count")
+        assert_operator 10, :<, flow.execute_sql_first_row("SELECT count(*) FROM desk.issues WHERE resolved_at IS NOT NULL").fetch("count")
+        assert_equal 0, flow.execute_sql_first_row("SELECT count(*) FROM desk.messages WHERE clinic_id=5").fetch("count")
+        assert_equal [7, 6], flow.execute_sql_rows(<<~SQL).map { |row| row.fetch("days_before") }
+          SELECT v.start_at::date-(m.created_at AT TIME ZONE 'America/Chicago')::date AS days_before
+          FROM desk.messages m JOIN desk.message_items i ON i.message_id=m.id
+          JOIN desk.visits v ON v.id=i.visit_id WHERE v.appointment_id=102
+          ORDER BY m.created_at
+        SQL
+        assert_equal 0, flow.execute_sql_first_row("SELECT count(*) FROM desk.clinic_settings WHERE clinic_id=5").fetch("count")
+        assert_equal "America/Phoenix", flow.execute_sql_first_row("SELECT timezone FROM desk.reporting_clinic_zones WHERE clinic_id=5").fetch("timezone")
+        assert_equal 0, flow.execute_sql_first_row(<<~SQL).fetch("count")
+          SELECT count(*) FROM desk.events e JOIN desk.issues i ON i.case_id=e.case_id AND i.visit_id=e.visit_id
+          WHERE e.body='Please call me.' AND NOT EXISTS (
+            SELECT 1 FROM desk.events handled WHERE handled.case_id=e.case_id AND handled.visit_id=e.visit_id
+              AND handled.kind='confirmed' AND handled.created_at=i.resolved_at
+          )
+        SQL
+      end
+    end
+  end
+
+  def test_seeded_receipts_fall_inside_the_sending_window
+    Database.open do |db|
+      db.transaction do
+        flow = ReminderFlow.new(db)
+        flow.restore_demo
+        outside = flow.execute_sql_first_row(<<~SQL).fetch("count")
+          SELECT count(*) FROM desk.messages m
+          JOIN desk.clinic_settings s ON s.clinic_id=m.clinic_id
+          WHERE (m.created_at AT TIME ZONE s.timezone)::time < time '10:00'
+             OR (m.created_at AT TIME ZONE s.timezone)::time >= time '18:00'
+        SQL
+        assert_equal 0, outside
+      end
+    end
+  end
+end

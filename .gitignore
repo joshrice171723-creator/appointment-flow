@@ -1,0 +1,23 @@
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+/.venv/
+/.pgdata/
+/__pycache__/
+/.env
+/.env.*
+/Appointment-Confirmation-Take-Home.pdf
+/node_modules/
+/public/application.js
+/.bundle/
+/log/
+/tmp/
+/appointment_app/node_modules/
+/appointment_app/public/application.js
+/appointment_app/.bundle/
+/appointment_app/log/
+/appointment_app/tmp/
+/pms_api/
+
+/appointment_app/test-results/
+/appointment_app/playwright-report/

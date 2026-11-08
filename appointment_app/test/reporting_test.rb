@@ -1,0 +1,281 @@
+require_relative "test_helper"
+
+class ReportingTest < Minitest::Test
+  include Rack::Test::Methods
+
+  def app = Rails.application
+
+  def setup
+    url = ENV.fetch("DENTAL_DATABASE_URL", "")
+    abort "Set DENTAL_DATABASE_URL to a disposable database ending in _test." unless URI(url).path&.end_with?("_test")
+    Database.open do |db|
+      db.transaction { ReminderFlow.new(db).restore_demo }
+      db.exec(<<~SQL)
+        INSERT INTO desk.reporting_clinic_zones(clinic_id,timezone)
+        VALUES (5,'America/Phoenix') ON CONFLICT (clinic_id) DO NOTHING
+      SQL
+    end
+    get "/"
+    assert last_response.ok?
+    header "X-CSRF-Token", last_response.body[/name="csrf-token" content="([^"]+)"/, 1]
+    header "Content-Type", "application/json"
+  end
+
+  def test_calendar_and_report_use_the_supplied_status_and_provider
+    Database.open do |db|
+      db.exec("UPDATE pms.appointments SET status='unscheduled',provider_name=NULL WHERE id=109")
+    end
+    enter("desk", clinic: 1, staff: 11)
+    get "/api/appointments?clinic=1&date=2026-11-04"
+    visit = json.fetch("visits").find { |row| row["appointment_id"] == 109 }
+    assert_equal "canceled", visit.fetch("outcome")
+    assert_nil visit.fetch("provider_name")
+    Database.open { |db| db.exec("UPDATE pms.appointments SET status='broken' WHERE id=109") }
+    get "/api/appointments?clinic=1&date=2026-11-04"
+    assert_equal "rescheduled", json.fetch("visits").find { |row| row["appointment_id"] == 109 }.fetch("outcome")
+    enter("apex")
+    row = report("2026-11", 1)
+    assert_equal row["total"], row.values_at("completed", "rescheduled", "canceled", "unknown").sum
+    refute row.key?("no_shows")
+    refute row.key?("on_time")
+  end
+
+  def test_month_to_date_shows_elapsed_visits_without_outcomes
+    enter("apex")
+    baseline = report("2026-11", 1)
+    Database.open do |db|
+      db.exec(<<~SQL)
+        UPDATE pms.appointments SET status='scheduled' WHERE id=101148;
+        UPDATE pms.appointments SET start_at='2026-11-05 08:55',status='scheduled' WHERE id=105001;
+        UPDATE pms.appointments SET start_at='2026-11-05 09:05',status='scheduled' WHERE id=105002;
+      SQL
+    end
+    austin = report("2026-11", 1)
+    assert_equal baseline.fetch("completed") - 1, austin.fetch("completed")
+    assert_equal baseline.fetch("unknown") + 1, austin.fetch("unknown")
+    assert_equal baseline.fetch("total"), austin.fetch("total")
+    phoenix = report("2026-11", 5)
+    assert_equal [0, 1, 1], phoenix.values_at("completed", "unknown", "total")
+  end
+
+  def test_moved_appointment_keeps_replies_in_the_original_clinic_and_month
+    enter("apex")
+    travel_to(Time.iso8601("2026-12-06T10:00:00-06:00"))
+    original = report("2026-11", 1)
+    Database.open do |db|
+      db.exec(<<~SQL)
+        UPDATE pms.appointments SET clinic_id=5,start_at='2026-12-04 11:00' WHERE id=109;
+      SQL
+    end
+    assert_equal [1, 0, 0], report("2026-12", 5).values_at("completed", "messaged", "replied")
+    assert_equal original.values_at("messaged", "replied"), report("2026-11", 1).values_at("messaged", "replied")
+  end
+
+  def test_invalid_reporting_zone_preserves_known_outcomes_without_guessing_elapsed_time
+    enter("apex")
+    baseline = report("2026-11", 1)
+    Database.open do |db|
+      db.exec(<<~SQL)
+        UPDATE desk.clinic_settings SET timezone='Invalid/Chicago' WHERE clinic_id=1;
+        UPDATE pms.appointments SET status='scheduled' WHERE id=101148;
+      SQL
+    end
+    austin = report("2026-11", 1)
+    assert_equal baseline.fetch("completed") - 1, austin.fetch("completed")
+    assert_equal baseline.fetch("unknown"), austin.fetch("unknown")
+  end
+
+  def test_staff_visibility_and_scope_are_independent_of_messaging_permission
+    Database.open do |db|
+      db.exec(<<~SQL)
+        DELETE FROM desk.people WHERE patient_id=102 AND clinic_id=1;
+        INSERT INTO desk.clinic_settings(clinic_id,timezone,sender) VALUES(5,'America/Phoenix','+16025550100');
+        INSERT INTO desk.staff(id,clinic_id,name) VALUES(51,5,'Second clinic staff');
+        UPDATE pms.appointments SET patient_id=102,start_at='2026-11-06 12:00',status='scheduled' WHERE id=105001;
+      SQL
+    end
+    Database.open { |db| db.transaction { ReminderFlow.new(db).reconcile_appointments(5) } }
+    enter("desk", clinic: 1, staff: 11)
+    get "/api/appointments?clinic=1&date=2026-11-06"
+    visits = json.fetch("visits")
+    assert_equal "Demo Patient #102", visits.find { |visit| visit["appointment_id"] == 102 }.fetch("name")
+    refute visits.any? { |visit| visit["appointment_id"] == 105001 }
+    get "/api/appointments?clinic=5&date=2026-11-06"
+    assert_equal 409, last_response.status
+
+    enter("desk", clinic: 5, staff: 51)
+    get "/api/appointments?clinic=5&date=2026-11-06"
+    visits = json.fetch("visits")
+    visit = visits.find { |item| item["appointment_id"] == 105001 }
+    assert_equal "Demo Patient #102", visit.fetch("name")
+    assert_equal "No automated contact permission.", visit.fetch("hold")
+    assert_nil visit.fetch("follow_up")
+    refute visits.any? { |visit| visit["appointment_id"] == 102 }
+    get "/api/board?clinic=1"
+    assert_equal 409, last_response.status
+  end
+
+  def test_stale_snapshot_is_visible_and_contact_attempt_leaves_the_case_open
+    source_url = ENV.fetch("PMS_READER_URL")
+    enter("desk", clinic: 1, staff: 11)
+    Database.open { |db| db.exec("UPDATE desk.source_sync SET last_synced_at=clock_timestamp()-interval '6 minutes'") }
+    ENV["PMS_READER_URL"] = "postgresql://pms_reader@127.0.0.1:1/missing"
+    get "/api/board?clinic=1"
+    board = json
+    assert board.fetch("sync_status").fetch("stale")
+    follow_up = board.fetch("cases").find { |entry| entry["name"] == "Demo Patient #102" }
+    path = "/api/work/#{follow_up.fetch('id')}"
+    get path
+    detail = json
+    assert detail.fetch("sync_status").fetch("stale")
+    send_json(path, outcome: "claim", version: detail.fetch("case").fetch("version"))
+    get path
+    claimed = json
+    assert claimed.fetch("sync_status").fetch("stale")
+    issue = claimed.fetch("issues").find { |item| item["code"] == "patient" }
+    version = claimed.fetch("case").fetch("version")
+    body = { outcome: "attempted", issue: issue.fetch("id"), note: "Called and left a callback number.", version: version }
+    send_json(path, **body)
+    get path
+    attempted = json
+    assert_equal ["progress", 11], attempted.fetch("case").values_at("state", "owner_id")
+    assert_nil attempted.fetch("issues").find { |item| item["id"] == issue["id"] }.fetch("resolved_at")
+    assert attempted.fetch("history").any? { |event| event["kind"] == "attempted" && event["body"] == body[:note] }
+    Database.open { |db| db.exec("UPDATE desk.source_sync SET last_synced_at=clock_timestamp()-interval '6 minutes'") }
+    post path, JSON.generate(body)
+    assert_equal 409, last_response.status
+    get path
+    assert json.fetch("sync_status").fetch("stale")
+    version = json.fetch("case").fetch("version")
+    %w[confirmed canceled rescheduled].each do |outcome|
+      post path, JSON.generate(body.merge(outcome: outcome, version: version))
+      assert_equal 409, last_response.status
+      assert_match(/could not be refreshed/, JSON.parse(last_response.body).fetch("error"))
+    end
+    ENV["PMS_READER_URL"] = source_url
+    send_json(path, **body.merge(outcome: "confirmed", version: version))
+    get path
+    refute json.fetch("sync_status").fetch("stale")
+  ensure
+    ENV["PMS_READER_URL"] = source_url
+  end
+
+  def test_cancellation_closes_the_reply_and_earlier_no_response_for_only_that_visit
+    case_id, token = Database.open do |db|
+      db.transaction do
+        flow = ReminderFlow.new(db)
+        flow.reconcile_appointments(1)
+        visits = flow.load_visits(1).index_by(&:appointment_id)
+        first = visits.fetch(101166)
+        second = visits.fetch(101176)
+        case_id = flow.issue(first, "no_response", "Call about the first appointment.")
+        flow.issue(second, "no_response", "Call about the second appointment.")
+        email_receipt = <<~SQL
+          SELECT m.token FROM desk.messages m JOIN desk.message_items i ON i.message_id=m.id
+          WHERE i.visit_id=$1 AND m.channel='Email' AND m.status='sent'
+        SQL
+        receipt = flow.execute_sql_first_row(email_receipt, first.id)
+        unless receipt
+          flow.deliver(visit: first, channel: "Email", destination: first.patient.email, purposes: ["backup"], recipient_id: first.patient_id)
+          receipt = flow.execute_sql_first_row(email_receipt, first.id)
+        end
+        [case_id, receipt.fetch("token")]
+      end
+    end
+    enter("patient")
+    get "/api/patient"
+    send_json("/api/patient/messages/#{token}", body: "NO", key: json.fetch("key"))
+    enter("desk", clinic: 1, staff: 11)
+    path = "/api/work/#{case_id}"
+    get path
+    send_json(path, outcome: "claim", version: json.fetch("case").fetch("version"))
+    get path
+    claimed = json
+    reply = claimed.fetch("issues").find { |issue| issue["code"] == "patient" }
+    send_json(path, outcome: "canceled", issue: reply.fetch("id"),
+              note: "Canceled in the PMS after the patient declined.", version: claimed.fetch("case").fetch("version"))
+    get path
+    saved = json
+    open_issues = saved.fetch("issues").select { |issue| issue["resolved_at"].nil? }
+    assert_equal [[101176, "no_response"]], open_issues.map { |issue| issue.values_at("appointment_id", "code") }
+    assert_equal ["progress", 11], saved.fetch("case").values_at("state", "owner_id")
+  end
+
+  def test_resolved_cards_use_recorded_resolution_not_current_owner
+    Database.open do |db|
+      db.transaction do
+        flow = ReminderFlow.new(db)
+        flow.reconcile_appointments(1)
+        visit = flow.load_visits(1, current: false).find do |row|
+          flow.appointment_start_utc(row) < flow.now && !flow.execute_sql_first_row("SELECT 1 FROM desk.cases WHERE patient_id=$1 AND clinic_id=1", row["patient_id"])
+        end
+        case_id = flow.issue(visit, "fixture", "Imported history without an actor.")
+        flow.execute_sql_rows("UPDATE desk.issues SET resolved_at=$2 WHERE case_id=$1", case_id, flow.now)
+        flow.finish_cases(1)
+      end
+    end
+    enter("desk", clinic: 1, staff: 11)
+    get "/api/board?clinic=1"
+    cases = json.fetch("cases")
+    manual = cases.find { |entry| entry.dig("resolution", "kind") == "canceled" }
+    assert_equal "Taylor Morgan", manual.dig("resolution", "actor")
+    assert_nil manual["owner"]
+    assert manual.dig("resolution", "at")
+    assert cases.any? { |entry| entry.dig("resolution", "actor") == "Patient" }
+    unknown = cases.find { |entry| entry["state"] == "resolved" && entry.dig("resolution", "actor").nil? }
+    assert unknown
+    assert_nil cases.find { |entry| entry["state"] == "attention" }["resolution"]
+    Database.open do |db|
+      flow = ReminderFlow.new(db)
+      db.transaction do
+        manual_issue = flow.execute_sql_first_row("SELECT * FROM desk.issues WHERE case_id=$1 ORDER BY resolved_at DESC LIMIT 1", manual["id"])
+        flow.record_activity(actor: "Appointment Flow", kind: "follow_up_resolved",
+                             body: "Staff recorded a cancellation.",
+                             case_id: manual["id"], visit_id: manual_issue["visit_id"])
+        flow.execute_sql_rows("UPDATE desk.events SET body='Canceled after speaking with the patient.' WHERE id=$1", manual_issue["resolution_event_id"])
+        unknown_issue = flow.execute_sql_first_row("SELECT * FROM desk.issues WHERE case_id=$1 LIMIT 1", unknown["id"])
+        flow.execute_sql_rows("UPDATE desk.issues SET resolved_at=NULL WHERE id=$1", unknown_issue["id"])
+        visit = flow.load_visits(1, current: false, ids: [unknown_issue["visit_id"]]).first
+        flow.close_visit_follow_ups(visit, "The PMS marked this visit complete.")
+      end
+    end
+    get "/api/board?clinic=1"
+    updated = json.fetch("cases").index_by { |entry| entry["id"] }
+    assert_equal "Taylor Morgan", updated.fetch(manual["id"]).dig("resolution", "actor")
+    assert_equal "follow_up_resolved", updated.fetch(unknown["id"]).dig("resolution", "kind")
+    get "/api/work/#{manual['id']}"
+    assert_equal updated.fetch(manual["id"])["resolution"], json.fetch("case")["resolution"]
+  end
+
+  def test_repeated_dst_hour_uses_the_same_cutoff_as_the_replica_report
+    Database.open do |db|
+      db.exec("UPDATE pms.appointments SET status='scheduled',start_at='2026-11-01 01:30' WHERE id=109")
+      travel_to(Time.iso8601("2026-11-01T06:45:00Z"))
+      before = OperationsQuery.call(ReminderFlow.new(db))[:rows].find { |row| row["outcome_month"] == "2026-11" && row["clinic_id"] == 1 }
+      travel_to(Time.iso8601("2026-11-01T07:45:00Z"))
+      after = OperationsQuery.call(ReminderFlow.new(db))[:rows].find { |row| row["outcome_month"] == "2026-11" && row["clinic_id"] == 1 }
+      assert_equal (before&.fetch("unknown") || 0) + 1, after.fetch("unknown")
+    end
+  end
+
+  private
+
+  def enter(workspace, **options)
+    send_json("/api/enter", workspace: workspace, **options)
+  end
+
+  def report(month, clinic)
+    get "/api/operations"
+    json.fetch("rows").find { |row| row["outcome_month"] == month && row["clinic_id"] == clinic }
+  end
+
+  def send_json(path, **body)
+    post path, JSON.generate(body)
+    json
+  end
+
+  def json
+    assert last_response.ok?, last_response.body
+    JSON.parse(last_response.body)
+  end
+end

@@ -1,0 +1,44 @@
+require "digest"
+
+class Appointment < PmsRecord
+  self.table_name = "pms.appointments"
+  RECONCILIATION_LOOKBACK = 2.days
+  RECONCILIATION_LOOKAHEAD = 15.days
+
+  belongs_to :patient
+  belongs_to :clinic
+  has_many :visits
+  has_one :current_visit, -> { current }, class_name: "Visit"
+
+  scope :for_clinic, ->(id) { where(clinic_id: id) }
+  scope :scheduled, -> { where(status: "scheduled") }
+  scope :within_window, ->(first, last) { where(start_at: first...last) }
+  scope :chronological, -> { order(:start_at, :id) }
+
+  def self.needing_reconciliation(clinic_id, now:)
+    first = (now - RECONCILIATION_LOOKBACK).change(usec: 0)
+    last = (now + RECONCILIATION_LOOKAHEAD).change(usec: 0)
+    upcoming = for_clinic(clinic_id).scheduled.within_window(first, last)
+    tracked = where(id: Visit.current.for_clinic(clinic_id).select(:appointment_id))
+    upcoming.or(tracked).includes(:current_visit).order(:id).select do |appointment|
+      visit = appointment.current_visit
+      visit.nil? || appointment.status != "scheduled" || !visit.matches_appointment?(appointment)
+    end
+  end
+
+  # Only these source fields invalidate a previous confirmation.
+  def confirmation_revision
+    values = [id, patient_id, clinic_id, start_at, status].map do |value|
+      if value.is_a?(Time)
+        value.strftime(value.usec.zero? ? "%F %T" : "%F %T.%6N")
+      else
+        value.nil? ? "None" : value.to_s
+      end
+    end
+    Digest::SHA256.hexdigest(values.join("|"))
+  end
+
+  def outcome
+    { "complete" => "completed", "broken" => "rescheduled", "unscheduled" => "canceled" }.fetch(status, "unknown")
+  end
+end
