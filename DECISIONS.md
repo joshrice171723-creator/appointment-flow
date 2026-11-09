@@ -52,6 +52,8 @@ For front-desk staff, I organized the experience around three places:
 3. Appointments: A date-based view of the schedule, patient replies, confirmation status, and the outcome recorded in the PMS.
 I kept the cards brief so staff can scan the queue quickly. Clicking a card reveals the conversation, appointment details, and activity history needed to act. The goal is to make the next action obvious while keeping its supporting information close by.
 
+Y'all asked for proportion, and that played into where I spent my time. I kept the leadership page simple so someone can check the big picture and move on. More people will use the front desk throughout the day, so I put more detail into helping them see what needs attention and what to do next.
+
 ## Other decisions
 
 1. Chose not to send an email if they have already responded. reason $
