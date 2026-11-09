@@ -52,11 +52,14 @@ For front-desk staff, I organized the experience around three places:
 3. Appointments: A date-based view of the schedule, patient replies, confirmation status, and the outcome recorded in the PMS.
 I kept the cards brief so staff can scan the queue quickly. Clicking a card reveals the conversation, appointment details, and activity history needed to act. The goal is to make the next action obvious while keeping its supporting information close by.
 
-### Keeping the scope in proportion
+## Keeping the scope in proportion
 
-1. I cut a lot from both the leadership and front desk pages. On the leadership side, I removed communication cost reporting and on-time arrival metrics and kept the page focused on the big picture.
-2. I left more detail on the front desk because more people will use it throughout the day. Staff need to see what needs attention, who's handling it, and what to do next.
-3. Y'all asked for proportion, so I kept the person reviewing this take-home in mind. I wanted them to be able to follow the code, and I wanted to be able to explain and defend what I shipped.
+I used AI to explore a bigger version first, then cut it back for the take-home. Y’all asked for proportion, so I went through what I’d built and asked what each person actually needed to do.
+
+1. Front desk. I cut a good amount here, including time tracking. I left more detail on the front desk because more people would use it throughout the day. If a patient replies NO, staff need to see why it’s in the queue, read the reply, and know whether someone else is already handling it. That’s why I kept the work queue, case ownership, and follow-up history.
+2. Leadership. I removed communication cost reporting and on-time arrival metrics. I kept the clinic comparison and the appointment outcomes we could actually show. If the page feels sparse, that was deliberate. I wanted someone to get the big picture quickly.
+3. Patients. I removed the portal I’d built for email reminders. It added another place for the patient to go when a reply could do the job. I kept replies simple and gave the front desk a way to handle anything that needed a person.
+4. The person reviewing this. I wanted y’all to be able to follow a reminder, a patient reply, and the front-desk follow-up without working through a bunch of extra screens. That also gave me a smaller codebase I could explain and defend.
 
 ## Other decisions
 
