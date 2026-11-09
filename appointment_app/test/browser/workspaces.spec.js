@@ -57,10 +57,18 @@ test('staff calendar pages dates and keeps patient messaging in its own workspac
   await page.goto('/');
   await page.getByRole('button', { name: 'Open front desk' }).click();
   await expect(page).toHaveURL(/front-desk/);
+  const initialCalendar = page.waitForResponse((response) =>
+    response.url().includes('/api/appointments?') && response.ok(),
+  );
   await page.getByRole('link', { name: 'Appointments', exact: true }).click();
+  const initialData = await (await initialCalendar).json();
   const date = page.getByLabel('Jump to date');
   await expect(date).not.toHaveValue('');
-  await expect(page.locator('tbody')).toContainText('Dr.');
+  // The current date can be Sunday; choose an actual source appointment in this week.
+  const appointment = initialData.visits.find((visit) => visit.provider_name);
+  expect(appointment).toBeTruthy();
+  await date.fill(appointment.start_at.slice(0, 10));
+  await expect(page.locator('tbody')).toContainText(appointment.provider_name);
   const before = await date.inputValue();
   const refreshed = page.waitForResponse((response) =>
     response.url().includes('/api/appointments?') && response.ok(),
@@ -77,7 +85,11 @@ test('staff calendar pages dates and keeps patient messaging in its own workspac
 
 test('leadership reports supplied statuses without invented attendance fields', async ({ page }) => {
   await page.goto('/');
+  const report = page.waitForResponse((response) =>
+    response.url().endsWith('/api/operations') && response.ok(),
+  );
   await page.getByRole('button', { name: 'Open Apex leadership' }).click();
+  await report;
   await expect(page.getByText('Completed visits', { exact: true })).toBeVisible();
   await expect(page.getByText('On-time arrivals', { exact: true })).toHaveCount(0);
   await expect(page.getByText('No-show rate', { exact: true })).toHaveCount(0);

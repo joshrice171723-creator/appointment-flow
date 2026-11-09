@@ -13,7 +13,7 @@ class FollowUpIssueSerializer
 
     source = visit.appointment if visit.matches_appointment?(visit.appointment)
     result.merge(
-      "start_at_utc" => visit.starts_at&.iso8601,
+      "start_at_utc" => visit.starts_at_utc&.iso8601,
       "pms_status" => source&.status,
       "provider_name" => source&.provider_name,
       "outcome" => source&.outcome || "unknown"

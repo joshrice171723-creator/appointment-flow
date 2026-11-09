@@ -1,12 +1,13 @@
 require_relative "test_helper"
 
 class AuditTest < Minitest::Test
+  self.committed_demo_tests = %w[test_reviewer_can_open_and_reset_without_a_credential]
   include Rack::Test::Methods
 
   def app = Rails.application
 
   def setup
-    Database.open { |db| db.transaction { ReminderFlow.new(db).restore_demo } }
+    restore_demo_fixture
     get "/"
     header "X-CSRF-Token", last_response.body[/name="csrf-token" content="([^"]+)"/, 1]
     header "Content-Type", "application/json"
@@ -24,6 +25,7 @@ class AuditTest < Minitest::Test
     assert_equal 200, last_response.status
     post "/api/demo", JSON.generate(action_name: "reset")
     assert_equal 200, last_response.status
+    assert_equal "Synthetic walkthrough restored.", JSON.parse(last_response.body).fetch("message")
     assert_equal source_before, PmsReplica.read
     Database.open { |db| db.exec("UPDATE desk.demo SET dataset='not-the-demo'") }
     post "/api/demo", JSON.generate(action_name: "reset")
@@ -80,15 +82,9 @@ class AuditTest < Minitest::Test
     end
   end
 
-  def test_english_variants_share_the_seed_and_live_policy
-    flow = ReminderFlow.new(nil)
-    [nil, "", "  ", " English ", "EN", "en-US", "EN_gb"].each { |value| assert flow.english?(value), value.inspect }
-    ["es", "fr", "enough", "en-US extra"].each { |value| refute flow.english?(value), value }
-  end
-
   def test_calendar_uses_imported_source_fields_before_reconciliation
     Database.open do |db|
-      db.transaction { ReminderFlow.new(db).confirm(Visit.current.find_by!(appointment_id: 123), "Audit fixture") }
+      db.transaction { Visit.current.find_by!(appointment_id: 123).confirm!(actor: "Audit fixture", at: Time.current) }
     end
     enter("desk", clinic: 1, staff: 11)
 
@@ -118,9 +114,18 @@ class AuditTest < Minitest::Test
 
   def workflow_records
     Database.open do |db|
-      %w[visits cases issues messages events source_sync].to_h do |table|
-        [table, db.exec("SELECT md5(coalesce(json_agg(t ORDER BY id),'[]')::text) AS digest FROM desk.#{table} t").first.fetch("digest")]
+      queries = %w[visits cases issues messages events source_sync].map do |table|
+        "SELECT '#{table}' AS name, md5(coalesce(json_agg(t ORDER BY id),'[]')::text) AS digest FROM desk.#{table} t"
       end
+      db.exec(queries.join(" UNION ALL ")).to_h { |row| row.values_at("name", "digest") }
     end
+  end
+end
+
+class MessageLanguageTest < Minitest::Test
+  def test_english_variants_share_the_seed_and_live_policy
+    flow = ReminderFlow.new(nil)
+    [nil, "", "  ", " English ", "EN", "en-US", "EN_gb"].each { |value| assert flow.message_templates.english?(value), value.inspect }
+    ["es", "fr", "enough", "en-US extra"].each { |value| refute flow.message_templates.english?(value), value }
   end
 end

@@ -56,7 +56,8 @@ class Visit < ApplicationRecord
     nil
   end
 
-  def starts_at
+  # `start_at` is the stored clinic wall time; this is the same instant in UTC.
+  def starts_at_utc
     self.class.clinic_wall_time_to_utc(start_at, timezone)
   end
 
@@ -74,7 +75,7 @@ class Visit < ApplicationRecord
     return false unless patient && source&.status == "scheduled"
     return false unless source.confirmation_revision == revision
 
-    starts_at.nil? || starts_at > now
+    starts_at_utc.nil? || starts_at_utc > now
   end
 
   def current_scheduled_revision?
@@ -83,7 +84,7 @@ class Visit < ApplicationRecord
   end
 
   def upcoming_on_open_day?(at)
-    starts_at && starts_at > at && !start_at.sunday?
+    starts_at_utc && starts_at_utc > at && !start_at.sunday?
   end
 
   def confirmable_at?(at)

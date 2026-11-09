@@ -7,14 +7,17 @@ class ReminderSchedule
   FINAL_DAYS_BEFORE = 1
   RECENT_AGREEMENT_WINDOW = (0..72.hours).freeze
 
-  def initialize(visit:, now:, sent:, responded:, email_available:)
+  # attempts_by_purpose maps purpose strings to Message records, including failed attempts.
+  # Missing key means never attempted; responded includes handled replies and opt-outs.
+  def initialize(visit:, now:, attempts_by_purpose:, responded:, email_available:)
     @visit = visit
     @now = now
-    @sent = sent
+    @attempts_by_purpose = attempts_by_purpose
     @responded = responded
     @email_available = email_available
   end
 
+  # Returns due purpose strings, or [] when none are due/in the local send window.
   def purposes
     return [] unless within_send_hours?
 
@@ -32,21 +35,21 @@ class ReminderSchedule
     SEND_HOURS.cover?(@now.in_time_zone(@visit.timezone).hour)
   end
 
-  def initial_message
-    @sent["initial"]
+  def initial_attempt
+    @attempts_by_purpose["initial"]
   end
 
   def initial_on_prior_day?
-    initial_message && initial_message.created_at.in_time_zone(@visit.timezone).to_date <
+    initial_attempt && initial_attempt.created_at.in_time_zone(@visit.timezone).to_date <
       @now.in_time_zone(@visit.timezone).to_date
   end
 
   def recently_agreed?
-    @visit.agreed_at && RECENT_AGREEMENT_WINDOW.cover?(@visit.starts_at - @visit.agreed_at)
+    @visit.agreed_at && RECENT_AGREEMENT_WINDOW.cover?(@visit.starts_at_utc - @visit.agreed_at)
   end
 
   def initial_request_due?
-    !initial_message && !recently_agreed? && !@visit.confirmed_at
+    !initial_attempt && !recently_agreed? && !@visit.confirmed_at
   end
 
   def unanswered_after_initial?
@@ -54,21 +57,21 @@ class ReminderSchedule
   end
 
   def email_backup_due?
-    unanswered_after_initial? && initial_message.channel == "SMS" &&
-      @email_available && !@sent["backup"] &&
+    unanswered_after_initial? && initial_attempt.channel == "SMS" &&
+      @email_available && !@attempts_by_purpose["backup"] &&
       @now >= @visit.reminder_at(days_before: BACKUP_DAYS_BEFORE) &&
       @now < @visit.reminder_at(days_before: FOLLOW_UP_DAYS_BEFORE)
   end
 
   def follow_up_due?
-    unanswered_after_initial? && !@sent["follow_up"] &&
+    unanswered_after_initial? && !@attempts_by_purpose["follow_up"] &&
       @now >= @visit.reminder_at(days_before: FOLLOW_UP_DAYS_BEFORE)
   end
 
   def day_before_reminder_due?
     reminder_at = @visit.reminder_at(days_before: FINAL_DAYS_BEFORE)
     agreed_after_reminder_time = recently_agreed? && @visit.agreed_at >= reminder_at
-    @now >= reminder_at && !@sent["courtesy"] &&
-      (!initial_message || initial_on_prior_day?) && !agreed_after_reminder_time
+    @now >= reminder_at && !@attempts_by_purpose["courtesy"] &&
+      (!initial_attempt || initial_on_prior_day?) && !agreed_after_reminder_time
   end
 end

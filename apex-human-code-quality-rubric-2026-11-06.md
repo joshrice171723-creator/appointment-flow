@@ -1,6 +1,6 @@
 # Human code quality rubric
 
-Code-review criteria for readability, maintainability, correctness, and proportion.
+Code-review criteria for human readability, maintainability, correctness, and proportion. An AI reviewer can assess and score these criteria using current source evidence and executed checks. Joshua does not need to read the code, participate in a review, or record review times to obtain a score. The standard is how clearly a human engineer could understand and change the code; an AI assessment does not claim a human review occurred.
 Research-informed project rubric created November 6, 2026. The weights are project-specific, not a validated scientific scale or the employer's official grading criteria.
 
 ## The standard
@@ -8,6 +8,14 @@ Research-informed project rubric created November 6, 2026. The weights are proje
 A Rails/React engineer should be able to explain a behavior, locate its rule owner, and make a small safe change using the code and ordinary documentation.
 
 Passing tests, removing SQL, adding models/serializers, creating smaller files, and reducing line counts do not establish this standard. A functioning app can still fail a maintainability review.
+
+## Reuse on future projects
+
+Joshua intends to reuse this rubric beyond Appointment Flow. The target remains code a human engineer can understand and safely change; AI can assess that target without requiring a human review session or review-time measurements.
+
+Before reviewing a different project, record its language/framework, app areas, entry points, critical business rules, state-changing workflow, failure boundary, and explicit scope exclusions. Map the reminder, reply, guardian, and clinic examples below to equivalent behaviors in that project. Use a stack-appropriate engineer as the reader. Do not impose this take-home's healthcare schema, two-database design, desktop-only scope, or Rails controller layout on other projects. For a project without HTTP routes, inspect its equivalent entry points, such as commands, event handlers, or jobs.
+
+Keep the eight categories, weights, rating anchors, and evidence/pass rules fixed during a review and any before/after comparison. Record the rubric revision and adapted exercises before scoring. A score applies to the examined revision and scope; prior projects' scores do not establish the new project's quality.
 
 ## Scoring
 
@@ -24,7 +32,15 @@ Rate each category 0–4. Points = weight × rating ÷ 4. Sum and round once to 
 
 Record the review method, revision, paths examined, and supporting file-level evidence. Distinguish source inspection from executed checks and change exercises. A source-only score is provisional.
 
-Suggested interpretation: 95–100 unusually strong evidence; 85–94 solid but with specific remaining friction; 70–84 material rework; below 70 substantial comprehension or maintenance problems. These are descriptive project bands, not hiring predictions. A high total cannot override a critical correctness or safety defect. Keep the weights fixed throughout the review.
+**Mandatory evidence.** Exercises 1, 2, and 4 (see Review exercises) must be executed and recorded before any total is published. If any of them was not run, the categories it evidences (1–5 and 7, as applicable) are U and no total or pass/fail verdict is published. Exercise 1 is an AI source trace. Prior familiarity is allowed; support each rule-owner conclusion with current source evidence rather than memory. No elapsed review time or human review is required.
+
+**Worst-path sampling.** In addition to the nominated paths in each category, the reviewer must examine (a) the largest non-generated file in the submission and (b) the most-depended-upon object (most distinct callers). Name both files in the score record. Findings there count toward categories 1–5 exactly as nominated-path findings do; a clean nominated path cannot offset a failing worst path.
+
+Suggested interpretation: 95–100 unusually strong evidence; 85–94 solid but with specific remaining friction; 70–84 conditional — material rework required, not a pass; below 70 substantial comprehension or maintenance problems. These are descriptive project bands, not hiring predictions. A high total cannot override a critical correctness or safety defect. Keep the weights fixed throughout the review.
+
+**Pass rule (non-compensatory).** A submission passes only when all of the following hold: (a) the weighted total is at least 85; (b) no category is rated below 3; (c) categories 1–3 are each rated at least 3; and (d) no category is U. A total of 70–84 is therefore never a pass, however it was reached. Strength in one category cannot buy back a 2 in another.
+
+**Cap rule.** If the AI source trace cannot establish a critical rule's owner and side effects from current code and documentation, or if the bounded-change exercise (exercise 4) touches a layer unrelated to the rule it changes, the weighted total is capped at 84 regardless of category ratings. Record the triggering exercise, source locations, and unresolved ownership or unrelated-layer changes. Review speed is not a scoring criterion.
 
 ## The eight categories
 
@@ -33,27 +49,38 @@ The first five categories give 70 points to comprehension and maintainability. T
 | Category | Weight | Evidence to collect | What earns 4 / what holds it at 2 or below |
 | --- | ---: | --- | --- |
 | 1. Local readability | 20 | Read the reminder decision and one staff action using the code and ordinary documentation. Explain names, units, conditions, and return values. | **4:** intent and branch outcomes are apparent; keyword arguments clarify ambiguous inputs; formatting makes decisions visible. **≤2:** generic names such as `safe`, compressed assignments, positional boolean meanings, or long predicates require tracing producers. |
-| 2. End-to-end traceability | 15 | Follow one SMS reply from route through matching, changes, and staff-visible result. Mark every write and stop condition. | **4:** a coherent execution path; file changes correspond to meaningful boundaries. **≤2:** parent/child delegation loops, undocumented call order, or repeated navigation to understand one decision. Count navigation as a diagnostic, not an automatic penalty. |
-| 3. Rule ownership and separation | 15 | Locate every condition selecting a minor's recipient and every condition closing a follow-up. Draw dependencies. | **4:** each rule has an obvious owner; other layers use its result. **≤2:** authorization is split between a serializer and policy, or services require the whole coordinator and call back into it. A class name is not proof of separation. |
+| 2. End-to-end traceability | 15 | Inspect route organization and follow one SMS reply from HTTP method and path through controller action, matching, changes, and staff-visible result. Distinguish browser pages from API endpoints. Mark every write and stop condition. | **4:** a coherent execution path; file changes correspond to meaningful boundaries. **≤2:** parent/child delegation loops, undocumented call order, or repeated navigation to understand one decision. Count navigation as a diagnostic, not an automatic penalty. |
+| 3. Rule ownership and separation | 15 | Locate every condition selecting a minor's recipient and every condition closing a follow-up. Draw dependencies. Check that controller or handler responsibilities correspond to meaningful app areas and that shared request infrastructure does not obscure domain ownership. | **4:** each rule has an obvious owner; other layers use its result. **≤2:** authorization is split between a serializer and policy, or services require the whole coordinator and call back into it. A class name is not proof of separation. |
 | 4. Data contracts and state | 10 | Identify input/output types, required values, optional values, and possible states at each boundary. Examine React state as well as Ruby objects. | **4:** records or small explicit values retain their meaning; malformed or absent inputs have deliberate handling; UI state has one owner. **≤2:** hidden string-key hash contracts, overloaded flags, blanket nil handling, or duplicated state make invalid combinations hard to see. Do not require a new class for every hash. |
 | 5. Proportion and ease of change | 10 | Plan one cadence edit and one presentation edit. Explain why each affected file must change. Identify abstractions that could be removed. | **4:** changes stay with the rule they alter; dependencies and abstractions pay for themselves now. **≤2:** forwarding classes, speculative flexibility, broad mode switches, or one simple change touching unrelated layers. More files and less SQL earn no automatic credit. |
 | 6. Correctness and operational clarity | 10 | Explain retries, duplicate protection, locks, transaction ownership, source/cache boundaries, stale reads, and time-zone meaning. Inspect report loading cost. | **4:** failure behavior and guarantees are visible at public entry points and supported by focused checks. **≤2:** correctness depends on a caller knowing an undocumented transaction requirement or an opaque runtime adapter. Keep necessary safeguards even if removing them would shorten code. |
 | 7. Tests as readable examples | 10 | Read one cadence test, one reply ambiguity test, and one failed-write test. Predict which failure each assertion catches. | **4:** named, bounded scenarios explain behavior and have a clear reason to fail. **≤2:** unexplained seed IDs, whole-demo resets for small rules, framework internals, or duplicated implementation dominate the scenario. Keep dedicated integration checks where the boundary really needs them. |
-| 8. Conventions and explanation | 10 | Compare file/class names, associations, serializer fields, docs, and the code actually executed. Read setup and one architectural exception. | **4:** familiar Rails/React conventions, consistent style, explicit deviations, and concise reasons for non-obvious choices. **≤2:** custom plumbing without a demonstrated need, stale diagrams, misleading method names, or prose used to excuse code that could be clearer. |
+| 8. Conventions and explanation | 10 | Compare file/class names, associations, serializer fields, routes, docs, and the code actually executed. Check route grouping, mapping alignment, and concise labels where they improve scanning. Read setup and one architectural exception. | **4:** familiar Rails/React conventions, consistent style, explicit deviations, and concise reasons for non-obvious choices. **≤2:** custom plumbing without a demonstrated need, stale diagrams, misleading method names, or prose used to excuse code that could be clearer. |
 
 ## Checks that a total cannot replace
 
 - Wrong-recipient/cross-clinic behavior, duplicate-send defects, lost history, source writes, or broken setup block approval until resolved. A suspected risk is recorded as unverified; it is not silently promoted to a proven bug.
-- If a fresh reviewer cannot establish a critical rule's owner or explain its side effects, readability is not accepted even if the tests pass.
+- If the AI reviewer cannot establish a critical rule's owner or explain its side effects from current source evidence, readability is not accepted even if the tests pass.
 - Input, state, side-effect, and transaction contracts must be visible in the code or ordinary documentation. Record missing contracts as code or documentation gaps.
 - Do not deduct for excluded mobile layouts, production deployment, vendor accounts, or production sign-in. Preserve the supplied replica boundary and this project's existing desktop/examiner constraints.
 
+### Calibrating 2 versus 3
+
+Rating 3 means friction is *recorded but does not hide behavior*; rating 2 means the reader must *reconstruct* behavior. The following checks decide borderline cases:
+
+- **Owner test (categories 2, 3, 5):** can the reviewer name the single file that owns the rule, from the call site, without opening a second file to check for a competing owner? If they must open a coordinator and then follow delegation into another object before answering, that is a 2. Example of 3: a cadence predicate whose whole rule is visible in one small policy/schedule object. Example of 2: the same decision assembled by a coordinator that pre-computes inputs, delegates part of the rule to two collaborators, and keeps a fallback branch itself.
+- **Contract test (categories 1, 4):** can the reviewer state a boundary's inputs, outputs, and nil/absent behavior from the signature and immediate body alone? If they must search producers/consumers to learn which keys a hash carries or what `nil` means there, that is a 2. Example of 3: a small explicit value object or documented record at the boundary. Example of 2: a string-key hash whose keys and tri-state (`nil` vs `false`) meaning are only discoverable in the consumer.
+
+- **Entry-point check (categories 2, 3, 8):** from the route file or equivalent entry-point listing, can the reviewer identify the app areas, distinguish page loads from API operations, and map a method/path to its responsible controller action and access boundary? A 3 has clear grouping and discoverable ownership, with recorded friction that does not hide behavior. A 2 requires reconstructing areas from an undifferentiated list or tracing unrelated responsibilities through a catch-all controller. A 4 makes this map clear in both source and the framework's generated listing (or equivalent authoritative entry-point inventory), with a demonstrated workflow trace. Prefer ordinary framework declarations, meaningful grouping, consistent formatting, and short useful labels. Do not award points just for comments, alignment, extra files, or more controllers; do not require this project's exact layout. A shared React shell is legitimate when its distinction from area-specific API handlers is explicit. Record the concrete navigation burden before recommending a split or formatting change.
+
+When these checks disagree across sampled paths within a category, rate the worse result and record the examined paths.
+
 ## Review exercises
 
-Use the same revision and comparable exercises before and after a refactor. Record the expected behavior before tracing the implementation, then compare the prediction with the code and executed checks. Documentation and editor navigation are part of the review.
+Exercises 1, 2, and 4 are mandatory (see Mandatory evidence above); exercises 3 and 5 are required only when their categories would otherwise be U. Use the same revision and comparable exercises before and after a refactor. Record the expected behavior before tracing the implementation, then compare the prediction with the code and executed checks. Documentation and editor navigation are part of the review. For exercise 1, record the expected owner, actual owner, source locations, and any backtracking needed to establish ownership. Do not measure review time or require a human reviewer.
 
-1. **Find the rules:** locate day-3 sending, child-to-guarantor routing, and the condition that closes an elapsed visit. Write the expected owner before opening files, then note surprises.
-2. **Trace a reply:** follow a standalone YES and a YES-with-a-request. Explain matching, stale-data behavior, writes, staff work, and the return result. Repeat with two visits sharing the SMS conversation.
+1. **Find the rules:** locate day-3 sending, child-to-guarantor routing, and the condition that closes an elapsed visit. Record the expected owner before the source trace, then note surprises. Prior familiarity does not invalidate the exercise; verify the conclusion against the current implementation.
+2. **Trace a reply:** follow a standalone YES and a YES-with-a-request. Explain matching, stale-data behavior, writes, staff work, and the return result. Repeat with two visits sharing the SMS conversation. Start by mapping the app areas in the route file and generated route listing; identify one browser-page and API entry point per area where applicable, their controller actions, and where access is checked.
 3. **Inspect the boundary:** show which database can be changed, who starts the transaction, and what remains if a batch fails after its marker is written.
 4. **Make a bounded change in a disposable checkout:** change the day-3 rule to day 4, or change one display label. Before editing, predict the files and relevant tests. Compare that prediction with the actual diff. Do not alter the accepted cadence in the main app as part of grading.
 5. **Explain a failure:** use a focused failing test to identify the broken rule without learning all fixture IDs. Record whether the test itself helped or obstructed diagnosis.
@@ -94,17 +121,23 @@ These are practitioner guidance, official documentation, and one empirical study
 
 ## Reusable review instruction
 
-Review the exact supplied revision using this rubric. Begin with a reader's trace, not a pattern checklist. For every deduction provide a file/line, the inference or navigation burden, its maintenance consequence, and the smallest improvement. Separate facts, risks, preferences, and unchecked paths. Do not propose a generic rewrite or add new layers automatically. Record category ratings and evidence; leave missing evidence U. Preserve the weights. Label source-only scores provisional. Report the three changes most likely to reduce reader effort, with a before/after comprehension check for each.
+Review the exact supplied revision using this rubric. Begin with an AI source trace, not a pattern checklist. Evaluate the explanation and evidence, not elapsed review time or the reviewer's prior familiarity. For every deduction provide a file/line, the inference or navigation burden, its maintenance consequence, and the smallest improvement. Separate facts, risks, preferences, and unchecked paths. Do not propose a generic rewrite or add new layers automatically. Record category ratings and evidence; leave missing evidence U. Preserve the weights. Label source-only scores provisional. Apply the pass rule and cap rule exactly as written; do not publish a total while any category is U or any mandatory exercise is unrun. Include the worst paths (largest file; most-depended-upon object) in the examined scope. Report the three changes most likely to reduce reader effort, with a before/after comprehension check for each.
 
 ## Score record template
 
-- Revision / artifact:
-- Reviewer and review method:
+- Revision / artifact and rubric revision:
+- Project-specific scope and adapted exercises (when reused):
+- AI reviewer and review method (human review is not required):
 - Scope examined and explicit exclusions:
 - Evidence: source inspection / executed checks / runtime / change exercises:
 - Category 1–8 ratings and supporting file:line evidence:
+- Worst paths examined (largest file; most-depended-upon object):
+- Mandatory exercises 1, 2, 4: expected vs actual owners and behavior, supporting source locations, predicted vs actual files, and executed check results:
 - Weighted score (only if none are U):
+- Pass rule check (at least 85, no category below 3, categories 1-3 at least 3, none U):
+- Cap rule triggered? (exercise and ownership evidence or unrelated-layer changes):
+- Verdict: pass / conditional (70-84) / fail:
 - Critical failures / unresolved risks:
 - Three prioritized improvements and how to reassess them:
 
-This rubric supplements the assignment brief with human code-quality criteria. It does not turn a maintainability score into a production-readiness claim.
+This rubric supplements the assignment brief with human code-quality criteria that an AI reviewer can assess without requiring human participation. It does not turn a maintainability score into a production-readiness claim.

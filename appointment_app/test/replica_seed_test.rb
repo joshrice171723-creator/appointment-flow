@@ -1,42 +1,36 @@
 require_relative "test_helper"
+require_relative "../db/replica/seeds"
 
 class ReplicaSeedTest < Minitest::Test
   def test_relative_seed_handles_weekends_month_boundaries_and_other_years
     url = ENV.fetch("PMS_ADMIN_URL")
     abort "Use a disposable PMS database ending in _test." unless URI(url).path.end_with?("_test")
-    PG.connect(url) do |db|
-      db.type_map_for_results = PG::BasicTypeMapForResults.new(db)
-      db.set_notice_processor { |_message| }
-      ["2027-02-28T23:45:00-06:00", "2030-03-10T08:00:00-05:00", "2027-05-31T14:00:00-05:00"].each do |seed_at|
-        db.exec("BEGIN")
-        begin
-          db.exec("TRUNCATE pms.appointments,pms.patients,pms.clinics CASCADE")
-          db.exec_params("SELECT set_config('pms.seed_at',$1,true)", [seed_at])
-          db.exec(File.read(File.expand_path("../db/replica/seed.sql", __dir__)))
-          ids = db.exec("SELECT min(id), max(id), count(*) FROM pms.patients").first
-          assert_equal [1, ids.fetch("count")], ids.values_at("min", "max"), seed_at
-          assert_equal 0, db.exec("SELECT id FROM pms.patients WHERE (first_name,last_name) <> ('Demo','Patient')").ntuples, seed_at
-          invalid_days = db.exec(<<~SQL).ntuples
-            SELECT clinic_id,start_at::date FROM pms.appointments GROUP BY clinic_id,start_at::date
-            HAVING count(*)<>5 OR extract(isodow FROM start_at::date)=7
-          SQL
-          assert_equal 0, invalid_days, seed_at
-          assert_equal 0, db.exec(<<~SQL).ntuples, seed_at
-            SELECT patient_id FROM pms.appointments GROUP BY patient_id HAVING count(*)>6
-          SQL
-          upcoming = db.exec_params(<<~SQL, [seed_at]).first.fetch("count")
-            SELECT count(*) FROM pms.appointments WHERE id IN (102,103,104,106,107,110,123,101161,101167,101168)
-              AND status='scheduled' AND (start_at AT TIME ZONE 'America/Chicago')>$1::timestamptz
-          SQL
-          assert_equal 10, upcoming, seed_at
-          assert_equal "complete", db.exec("SELECT status FROM pms.appointments WHERE id=109").first.fetch("status")
-          assert_equal 3, db.exec_params(<<~SQL, [seed_at]).first.fetch("count"), seed_at
-            SELECT count(*) FROM pms.patients WHERE id IN (161,167,168)
-              AND birthdate>($1::timestamptz AT TIME ZONE 'America/Chicago')::date-interval '18 years'
-          SQL
-        ensure
-          db.exec("ROLLBACK")
+    ReplicaSeed::Record.establish_connection(url)
+
+    ["2027-02-28T23:45:00-06:00", "2030-03-10T08:00:00-05:00", "2027-05-31T14:00:00-05:00"].each do |seed_at|
+      ReplicaSeed::Record.transaction do
+        ReplicaSeed::Appointment.delete_all
+        ReplicaSeed::Patient.delete_all
+        ReplicaSeed::Clinic.delete_all
+        now = Time.iso8601(seed_at)
+        ReplicaSeed.load(now: now)
+        patients = ReplicaSeed::Patient.order(:id).to_a
+        assert_equal (1..patients.length).to_a, patients.map(&:id), seed_at
+        assert patients.all? { |patient| patient.first_name == "Demo" && patient.last_name == "Patient" }, seed_at
+
+        appointments = ReplicaSeed::Appointment.all.to_a
+        appointments.group_by { |a| [a.clinic_id, a.start_at.to_date] }.each do |(_clinic, day), visits|
+          assert_equal 5, visits.length, seed_at
+          refute day.sunday?, seed_at
         end
+        assert appointments.group_by(&:patient_id).values.all? { |visits| visits.length <= 6 }, seed_at
+        local_now = now.in_time_zone("America/Chicago")
+        wall_now = Time.utc(local_now.year, local_now.month, local_now.day, local_now.hour, local_now.min)
+        upcoming_ids = [102, 103, 104, 106, 107, 110, 123, 101161, 101167, 101168]
+        assert_equal 10, appointments.count { |a| upcoming_ids.include?(a.id) && a.status == "scheduled" && a.start_at > wall_now }, seed_at
+        assert_equal "complete", ReplicaSeed::Appointment.find(109).status, seed_at
+        assert ReplicaSeed::Patient.where(id: [161, 167, 168]).all? { |p| p.birthdate > local_now.to_date.years_ago(18) }, seed_at
+        raise ActiveRecord::Rollback
       end
     end
   end

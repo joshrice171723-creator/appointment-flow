@@ -1,3 +1,4 @@
+# Writes join the caller's app transaction; this class owns issue and case closure.
 class FollowUpWorkflow
   def initialize(now:)
     @now = now
@@ -41,9 +42,9 @@ class FollowUpWorkflow
 
     visits.each do |visit|
       source = visit.appointment if visit.matches_appointment?(visit.appointment)
-      starts_at = visit.starts_at
+      starts_at_utc = visit.starts_at_utc
       obsolete = !visit.current || source&.status != "scheduled"
-      next unless obsolete || (starts_at && starts_at <= now)
+      next unless obsolete || (starts_at_utc && starts_at_utc <= now)
 
       reason = if source&.status == "complete"
         "The PMS marked this visit complete."

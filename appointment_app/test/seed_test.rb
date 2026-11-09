@@ -1,11 +1,13 @@
 require_relative "test_helper"
 
 class SeedTest < Minitest::Test
+  def setup
+    restore_demo_fixture
+  end
   def test_seeded_opt_out_has_a_stop_reply_and_keeps_email_available
     Database.open do |db|
       db.transaction do
         flow = ReminderFlow.new(db)
-        flow.restore_demo
         permissions = ContactPermission.where(clinic_id: 1)
         assert_empty permissions.where(sms: false).or(permissions.where(email: false))
         opt_out = OptOut.sole
@@ -39,7 +41,6 @@ class SeedTest < Minitest::Test
     Database.open do |db|
       db.transaction do
         flow = ReminderFlow.new(db)
-        flow.restore_demo
         assert_equal [
           [102, "NO"],
           [101162, "Maybe? Which visit is this for?"],
@@ -85,7 +86,6 @@ class SeedTest < Minitest::Test
     Database.open do |db|
       db.transaction do
         flow = ReminderFlow.new(db)
-        flow.restore_demo
         outside = flow.execute_sql_first_row(<<~SQL).fetch("count")
           SELECT count(*) FROM desk.messages m
           JOIN desk.clinic_settings s ON s.clinic_id=m.clinic_id
@@ -96,4 +96,42 @@ class SeedTest < Minitest::Test
       end
     end
   end
+
+  def test_demo_schedule_has_five_daily_visits_and_one_repeat_patient_per_week
+    first_day = TEST_NOW.to_date.prev_month.beginning_of_month
+    austin_days = (first_day..TEST_NOW.to_date.end_of_month).reject(&:sunday?)
+    phoenix_days = (first_day..TEST_NOW.to_date.prev_month.end_of_month).reject(&:sunday?)
+    expected_clinic_days = austin_days.length + phoenix_days.length
+    expected_clinic_weeks = [austin_days, phoenix_days].sum { |days| days.map(&:beginning_of_week).uniq.length }
+    Database.open do |db|
+      db.transaction do
+        flow = ReminderFlow.new(db)
+        days = flow.execute_sql_rows(<<~SQL)
+          SELECT clinic_id,start_at::date AS day,count(*) AS visits
+          FROM pms.appointments GROUP BY clinic_id,day
+        SQL
+        assert_equal expected_clinic_days, days.length
+        assert days.all? { |day| day["visits"] == 5 && !day["day"].sunday? }
+
+        weeks = flow.execute_sql_rows(<<~SQL)
+          SELECT clinic_id,week,count(*) FILTER (WHERE visits=3) AS repeat_patients,
+            max(visits) AS max_visits,sum(visits) AS total
+          FROM (
+            SELECT clinic_id,date_trunc('week',start_at) AS week,patient_id,count(*) AS visits
+            FROM pms.appointments GROUP BY clinic_id,week,patient_id
+          ) patient_weeks
+          GROUP BY clinic_id,week
+        SQL
+        assert_equal expected_clinic_weeks, weeks.length
+        assert weeks.all? { |week| week["max_visits"] <= 3 && week["repeat_patients"] == (week["total"] >= 15 ? 1 : 0) }
+        visits_per_patient = flow.execute_sql_first_row(<<~SQL)
+          SELECT max(visits) AS maximum FROM (
+            SELECT count(*) AS visits FROM pms.appointments GROUP BY patient_id
+          ) totals
+        SQL
+        assert_operator visits_per_patient.fetch("maximum"), :<=, 6
+      end
+    end
+  end
+
 end

@@ -8,13 +8,7 @@ class ReportingTest < Minitest::Test
   def setup
     url = ENV.fetch("DENTAL_DATABASE_URL", "")
     abort "Set DENTAL_DATABASE_URL to a disposable database ending in _test." unless URI(url).path&.end_with?("_test")
-    Database.open do |db|
-      db.transaction { ReminderFlow.new(db).restore_demo }
-      db.exec(<<~SQL)
-        INSERT INTO desk.reporting_clinic_zones(clinic_id,timezone)
-        VALUES (5,'America/Phoenix') ON CONFLICT (clinic_id) DO NOTHING
-      SQL
-    end
+    restore_demo_fixture
     get "/"
     assert last_response.ok?
     header "X-CSRF-Token", last_response.body[/name="csrf-token" content="([^"]+)"/, 1]
@@ -50,11 +44,12 @@ class ReportingTest < Minitest::Test
         UPDATE pms.appointments SET start_at='2026-11-05 09:05',status='scheduled' WHERE id=105002;
       SQL
     end
-    austin = report("2026-11", 1)
+    rows = operations_rows
+    austin = report("2026-11", 1, rows: rows)
     assert_equal baseline.fetch("completed") - 1, austin.fetch("completed")
     assert_equal baseline.fetch("unknown") + 1, austin.fetch("unknown")
     assert_equal baseline.fetch("total"), austin.fetch("total")
-    phoenix = report("2026-11", 5)
+    phoenix = report("2026-11", 5, rows: rows)
     assert_equal [0, 1, 1], phoenix.values_at("completed", "unknown", "total")
   end
 
@@ -67,8 +62,9 @@ class ReportingTest < Minitest::Test
         UPDATE pms.appointments SET clinic_id=5,start_at='2026-12-04 11:00' WHERE id=109;
       SQL
     end
-    assert_equal [1, 0, 0], report("2026-12", 5).values_at("completed", "messaged", "replied")
-    assert_equal original.values_at("messaged", "replied"), report("2026-11", 1).values_at("messaged", "replied")
+    rows = operations_rows
+    assert_equal [1, 0, 0], report("2026-12", 5, rows: rows).values_at("completed", "messaged", "replied")
+    assert_equal original.values_at("messaged", "replied"), report("2026-11", 1, rows: rows).values_at("messaged", "replied")
   end
 
   def test_invalid_reporting_zone_preserves_known_outcomes_without_guessing_elapsed_time
@@ -119,7 +115,9 @@ class ReportingTest < Minitest::Test
     source_url = ENV.fetch("PMS_READER_URL")
     enter("desk", clinic: 1, staff: 11)
     Database.open { |db| db.exec("UPDATE desk.source_sync SET last_synced_at=clock_timestamp()-interval '6 minutes'") }
-    ENV["PMS_READER_URL"] = "postgresql://pms_reader@127.0.0.1:1/missing"
+    unavailable_source = URI(source_url)
+    unavailable_source.path += "_unavailable"
+    ENV["PMS_READER_URL"] = unavailable_source.to_s
     get "/api/board?clinic=1"
     board = json
     assert board.fetch("sync_status").fetch("stale")
@@ -168,15 +166,15 @@ class ReportingTest < Minitest::Test
         visits = flow.load_visits(1).index_by(&:appointment_id)
         first = visits.fetch(101166)
         second = visits.fetch(101176)
-        case_id = flow.issue(first, "no_response", "Call about the first appointment.")
-        flow.issue(second, "no_response", "Call about the second appointment.")
+        case_id = flow.follow_ups.issue(first, "no_response", "Call about the first appointment.")
+        flow.follow_ups.issue(second, "no_response", "Call about the second appointment.")
         email_receipt = <<~SQL
           SELECT m.token FROM desk.messages m JOIN desk.message_items i ON i.message_id=m.id
           WHERE i.visit_id=$1 AND m.channel='Email' AND m.status='sent'
         SQL
         receipt = flow.execute_sql_first_row(email_receipt, first.id)
         unless receipt
-          flow.deliver(visit: first, channel: "Email", destination: first.patient.email, purposes: ["backup"], recipient_id: first.patient_id)
+          flow.reminder_sender.deliver(visit: first, channel: "Email", destination: first.patient.email, purposes: ["backup"], recipient_id: first.patient_id)
           receipt = flow.execute_sql_first_row(email_receipt, first.id)
         end
         [case_id, receipt.fetch("token")]
@@ -206,12 +204,13 @@ class ReportingTest < Minitest::Test
       db.transaction do
         flow = ReminderFlow.new(db)
         flow.reconcile_appointments(1)
+        patients_with_cases = FollowUpCase.where(clinic_id: 1).pluck(:patient_id)
         visit = flow.load_visits(1, current: false).find do |row|
-          flow.appointment_start_utc(row) < flow.now && !flow.execute_sql_first_row("SELECT 1 FROM desk.cases WHERE patient_id=$1 AND clinic_id=1", row["patient_id"])
+          row.starts_at_utc < flow.now && !patients_with_cases.include?(row.patient_id)
         end
-        case_id = flow.issue(visit, "fixture", "Imported history without an actor.")
+        case_id = flow.follow_ups.issue(visit, "fixture", "Imported history without an actor.")
         flow.execute_sql_rows("UPDATE desk.issues SET resolved_at=$2 WHERE case_id=$1", case_id, flow.now)
-        flow.finish_cases(1)
+        flow.follow_ups.finish_cases(1)
       end
     end
     enter("desk", clinic: 1, staff: 11)
@@ -229,14 +228,14 @@ class ReportingTest < Minitest::Test
       flow = ReminderFlow.new(db)
       db.transaction do
         manual_issue = flow.execute_sql_first_row("SELECT * FROM desk.issues WHERE case_id=$1 ORDER BY resolved_at DESC LIMIT 1", manual["id"])
-        flow.record_activity(actor: "Appointment Flow", kind: "follow_up_resolved",
+        ActivityEvent.record(at: flow.now, actor: "Appointment Flow", kind: "follow_up_resolved",
                              body: "Staff recorded a cancellation.",
                              case_id: manual["id"], visit_id: manual_issue["visit_id"])
         flow.execute_sql_rows("UPDATE desk.events SET body='Canceled after speaking with the patient.' WHERE id=$1", manual_issue["resolution_event_id"])
         unknown_issue = flow.execute_sql_first_row("SELECT * FROM desk.issues WHERE case_id=$1 LIMIT 1", unknown["id"])
         flow.execute_sql_rows("UPDATE desk.issues SET resolved_at=NULL WHERE id=$1", unknown_issue["id"])
         visit = flow.load_visits(1, current: false, ids: [unknown_issue["visit_id"]]).first
-        flow.close_visit_follow_ups(visit, "The PMS marked this visit complete.")
+        flow.follow_ups.close_visit_follow_ups(visit, "The PMS marked this visit complete.")
       end
     end
     get "/api/board?clinic=1"
@@ -264,9 +263,13 @@ class ReportingTest < Minitest::Test
     send_json("/api/enter", workspace: workspace, **options)
   end
 
-  def report(month, clinic)
+  def report(month, clinic, rows: operations_rows)
+    rows.find { |row| row["outcome_month"] == month && row["clinic_id"] == clinic }
+  end
+
+  def operations_rows
     get "/api/operations"
-    json.fetch("rows").find { |row| row["outcome_month"] == month && row["clinic_id"] == clinic }
+    json.fetch("rows")
   end
 
   def send_json(path, **body)

@@ -13,8 +13,8 @@ class ReminderRunner
         Rails.logger.warn(error.message)
       end
 
-      flow.clinics.each do |clinic|
-        id = clinic.fetch("id")
+      Clinic.messaging_enabled.each do |clinic|
+        id = clinic.id
         begin
           db.transaction do
             if refreshed && batches.key?(id)

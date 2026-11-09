@@ -42,8 +42,8 @@ class ReplyTest < Minitest::Test
   end
 
   def send_sms(flow, visit)
-    flow.deliver(
-      visit: visit, channel: "SMS", destination: flow.phone(visit.patient.wireless_phone),
+    flow.reminder_sender.deliver(
+      visit: visit, channel: "SMS", destination: flow.contact_policy.phone(visit.patient.wireless_phone),
       purposes: ["initial"], recipient_id: visit.patient_id
     )
     Message.where(clinic_id: CLINIC_ID).order(:id).last
@@ -51,7 +51,7 @@ class ReplyTest < Minitest::Test
 
   def test_standalone_affirmative_confirms_the_only_matching_visit
     with_reply_fixture do |flow, visit, receipt|
-      assert_equal "Appointment confirmed.", flow.reply(
+      assert_equal "Appointment confirmed.", ReceiveReply.new(now: flow.now).reply(
         visit: visit, text: "Yeah!", receipt: receipt, request_key: "unique-yes"
       )
       assert visit.reload.confirmed_at
@@ -61,7 +61,7 @@ class ReplyTest < Minitest::Test
 
   def test_yes_with_a_request_creates_staff_review_without_confirming
     with_reply_fixture do |flow, visit, receipt|
-      assert_equal "Reply sent to Needs attention.", flow.reply(
+      assert_equal "Reply sent to Needs attention.", ReceiveReply.new(now: flow.now).reply(
         visit: visit, text: "Yes, but call me.", receipt: receipt, request_key: "yes-with-request"
       )
       refute visit.reload.confirmed_at
@@ -78,7 +78,7 @@ class ReplyTest < Minitest::Test
       add_appointment(id: APPOINTMENT_ID + 1, patient_id: other_patient_id, at: APPOINTMENT_AT + 1.hour)
       flow.reconcile_appointments(CLINIC_ID)
 
-      assert_equal "Reply sent to Needs attention.", flow.reply(
+      assert_equal "Reply sent to Needs attention.", ReceiveReply.new(now: flow.now).reply(
         visit: visit, text: "YES", receipt: receipt, request_key: "shared-number"
       )
       refute visit.reload.confirmed_at
@@ -93,7 +93,7 @@ class ReplyTest < Minitest::Test
       second_visit = flow.load_visits(CLINIC_ID).find { |visit| visit.appointment_id == APPOINTMENT_ID + 1 }
       second_receipt = send_sms(flow, second_visit)
 
-      assert_equal "Reply sent to Needs attention.", flow.reply(
+      assert_equal "Reply sent to Needs attention.", ReceiveReply.new(now: flow.now).reply(
         visit: first_visit, text: "NO", receipt: first_receipt, request_key: "two-visits-no"
       )
       [first_visit, second_visit].each do |visit|
@@ -102,7 +102,7 @@ class ReplyTest < Minitest::Test
       end
 
       travel_to(TEST_NOW.change(hour: 18))
-      assert_equal "Reply sent to Needs attention.", flow.reply(
+      assert_equal "Reply sent to Needs attention.", ReceiveReply.new(now: flow.now).reply(
         visit: second_visit, text: "YES", receipt: second_receipt, request_key: "two-visits-yes"
       )
       refute second_visit.reload.confirmed_at

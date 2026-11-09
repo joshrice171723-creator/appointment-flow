@@ -1,6 +1,11 @@
 require_relative "test_helper"
 
 class ModelBoundariesTest < Minitest::Test
+  self.committed_demo_tests = %w[
+    test_models_and_bulk_sql_share_visibility_and_rollback
+    test_daily_batch_rolls_back_its_marker_and_deliveries_then_can_retry
+  ]
+
   AUSTIN_CLINIC_ID = 1
   PHOENIX_CLINIC_ID = 5
   ADULT_PATIENT_ID = 111
@@ -27,7 +32,7 @@ class ModelBoundariesTest < Minitest::Test
   end
 
   def setup
-    Database.open { |db| db.transaction { ReminderFlow.new(db).restore_demo } }
+    restore_demo_fixture
   end
 
   def with_rollback
@@ -49,11 +54,17 @@ class ModelBoundariesTest < Minitest::Test
       unanswered = entry.issues.build(code: "no_response", visit: build_visit.call(10))
       entry.issues.build(code: "no_response", visit: build_visit.call(9), resolved_at: Time.current)
       result = BoardCaseSerializer.new(entry, resolution: nil).as_json
+      assert_equal "2026-11-06T16:00:00Z", build_visit.call(10).starts_at_utc.iso8601
+      assert_equal true, result.fetch("no_response")
+      assert_equal false, result.fetch("delivery_failed")
       assert_equal "2026-11-06T16:00:00Z", result.fetch("no_response_start_at")
       assert_equal result.fetch("no_response_start_at"),
         FollowUpIssueSerializer.new(unanswered, visible: true).as_json.fetch("start_at_utc")
       entry.issues.each { |issue| issue.resolved_at = Time.current }
-      assert_nil BoardCaseSerializer.new(entry, resolution: nil).as_json.fetch("no_response_start_at")
+      resolved = BoardCaseSerializer.new(entry, resolution: nil).as_json
+      assert_nil resolved.fetch("no_response_start_at")
+      assert_equal false, resolved.fetch("no_response")
+      assert_equal false, resolved.fetch("reminders_blocked")
     end
   end
 
@@ -152,7 +163,7 @@ class ModelBoundariesTest < Minitest::Test
       flow.reconcile_appointments(AUSTIN_CLINIC_ID)
       child_visit = Visit.current.find_by!(appointment_id: CHILD_APPOINTMENT_ID)
       loaded_visit = flow.load_visits(AUSTIN_CLINIC_ID, ids: [child_visit.id]).sole
-      contact = flow.recipient(loaded_visit)
+      contact = flow.contact_policy.for_visit(loaded_visit)
 
       assert_equal CHILD_PATIENT_ID, loaded_visit.patient_id
       assert_equal AUTHORIZED_GUARANTOR_ID, contact.id
@@ -166,15 +177,15 @@ class ModelBoundariesTest < Minitest::Test
 
       permission = ContactPermission.where(patient_id: CHILD_PATIENT_ID, clinic_id: AUSTIN_CLINIC_ID)
       permission.update_all(authorized_guarantor_id: OTHER_GUARANTOR_ID)
-      assert_nil flow.recipient(flow.load_visits(AUSTIN_CLINIC_ID, ids: [child_visit.id]).sole)
+      assert_nil flow.contact_policy.for_visit(flow.load_visits(AUSTIN_CLINIC_ID, ids: [child_visit.id]).sole)
       permission.update_all(authorized_guarantor_id: CHILD_PATIENT_ID)
-      assert_nil flow.recipient(flow.load_visits(AUSTIN_CLINIC_ID, ids: [child_visit.id]).sole)
+      assert_nil flow.contact_policy.for_visit(flow.load_visits(AUSTIN_CLINIC_ID, ids: [child_visit.id]).sole)
 
       permission.delete_all
       without_permission = flow.load_visits(AUSTIN_CLINIC_ID, ids: [child_visit.id]).sole
       refute without_permission.sms_permitted?
       refute without_permission.email_permitted?
-      assert_nil flow.recipient(without_permission)
+      assert_nil flow.contact_policy.for_visit(without_permission)
 
       child_visit.update!(current: false)
       assert_empty flow.load_visits(AUSTIN_CLINIC_ID, ids: [child_visit.id])
@@ -199,7 +210,7 @@ class ModelBoundariesTest < Minitest::Test
       assert_equal "Patient mapping needs review", visit.patient_name
       refute visit.sms_permitted?
       refute visit.email_permitted?
-      assert_nil flow.recipient(visit)
+      assert_nil flow.contact_policy.for_visit(visit)
     end
   end
 
@@ -220,7 +231,7 @@ class ModelBoundariesTest < Minitest::Test
           visit.provider_name
           visit.sms_permitted?
           visit.email_permitted?
-          flow.recipient(visit)
+          flow.contact_policy.for_visit(visit)
         end
       end
 
@@ -253,8 +264,6 @@ class ModelBoundariesTest < Minitest::Test
       assert_operator retry_flow.run_daily_batch(AUSTIN_CLINIC_ID, TEST_NOW.to_date), :>=, 2
       assert_equal TEST_NOW.to_date, ClinicSetting.find(AUSTIN_CLINIC_ID).last_reminder_on
       assert_equal 0, ReminderFlow.new(db).run_daily_batch(AUSTIN_CLINIC_ID, TEST_NOW.to_date)
-    ensure
-      db.transaction { ReminderFlow.new(db).restore_demo }
     end
   end
 end

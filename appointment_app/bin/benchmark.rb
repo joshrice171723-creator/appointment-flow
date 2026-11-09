@@ -42,7 +42,8 @@ end
 
 Database.open do |db|
   db.exec("DROP SCHEMA desk CASCADE; DROP SCHEMA pms CASCADE")
-  db.exec(File.read(Rails.root.join("schema.sql")))
+  ActiveRecord::Base.connection_pool.schema_migration.delete_all_versions
+  ActiveRecord::Base.connection_pool.migration_context.migrate
   import_seconds = Benchmark.realtime { db.transaction { ReminderFlow.new(db).import_snapshot } }
   db.exec(<<~SQL)
     INSERT INTO desk.clinic_settings(clinic_id,timezone,sender)

@@ -23,6 +23,24 @@ What I changed after that:
 4. I removed dead methods, unused CSS, and duplicate paths so there wasn't old code left to figure out.
 
 
+## Why I added a project-context map
+
+Page 5 of the take-home assessment asks for clarity.
+
+> Clarity. Someone on our team could pick up your code and your notes next month and keep going.
+
+I added [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) so a reviewer can find the code, understand the choices I made, and see what changed.
+
+The map points to the notes and code already in the project.
+
+## Why I changed the database setup to Rails migrations and Ruby seeds
+
+When I reviewed setup in RubyMine, I found that SQL scripts handled schema changes, upgrades, and demo data. I chose Rails migrations for schema changes and Ruby seeds for demo data so each had a clear place.
+
+The database changes now belong in versioned Rails migrations, and the example data is built in Ruby. The seeds still give the reviewer useful conversations, replies, and appointment history to explore. I didn't need to keep data or upgrade steps from older copies of this demo. This is a disposable take-home, and being able to rebuild it cleanly matters more than supporting those older copies.
+
+The separate dental database still follows the tables in the assignment. Our app still only reads that database. A little SQL remains where PostgreSQL needs it, such as creating database accounts and granting read-only access. The normal table definitions and demo data no longer depend on separate SQL files.
+
 ## User facing Design choices
 
 My design principle is "Know at a glance, and understand in a click."
@@ -77,18 +95,14 @@ Twilio SendGrid email is not HIPAA eligible. Twilio explicitly says it cannot si
 Amazon SES	Is on AWS's HIPAA-eligible services list. Using it for PHI requires an AWS BAA and appropriate configuration
 Before using them for real, somebody needs to check Apex's contracts, the pricing, and the BAA side of it, including the replies and the logs, not just the sending. Cost is a real issue here. At 4000 appointments a day the messages add up fast and a system like this can end up costing a lot, especially if we end up with 1000+ locations. I've run into this before where something that's very tiny at first glance can become a massive bill at WeInfuse https://www.dynamsoft.com/  I believe was an example of one that got out of hand related to pdf scanning its been a couple years don't quote me on that.
 
-## What this exercise helped me see and what I would do with another week
+## What this exercise helped me see and how I'm using this week
 
-This assignment helped me notice a piece I had been missing. I was checking whether things worked, but I wasn’t giving the same attention to how another developer would understand and maintain them. That went unnoticed because I hadn’t needed to hand the code to another human. This exercise brought me back to a part of development I’ve always cared about: the craft of writing code that someone else can pick up, follow, and enjoy working with. That someone might be me a few months from now, and you should always be kind to your future self.
+This assignment helped me notice a piece I had been missing. I was checking whether things worked and spending time on functionality, but I wasn’t giving the same attention to how another developer would understand and maintain them. That went unnoticed because I hadn’t needed to hand the code to another human. This exercise brought me back to a part of development I’ve always cared about: the craft of writing code that someone else can pick up, follow, and enjoy working with. That someone might be me a few months from now, and you should always be kind to your future self.
 
-After some time away from coding, I stepped back in and leaned heavily into AI. Lately, I’ve been focused on building AI systems, making them more capable, and testing how far I could push them. I spent a lot of time on the frontend and the results I could see, without spending enough time slowing down and reading the code underneath. This assignment exposed a weakness in my AI coding harness—the instructions, tools, and checks I use to guide its work—and gave me something specific to improve.
+After some time away from coding, I stepped back in and leaned heavily into AI. Lately, I’ve been focused on building AI systems, making them more capable, and testing how far I could push them. I spent a lot of time on the product & user experience and the results I could see, without spending enough time slowing down and reading the code underneath. This assignment exposed a weakness in my current workflow.
 
-With another week, I would focus on improving that harness. As part of that, I would write the backend by hand. The backend is small enough that I could write the entire thing within that time, giving me a complete implementation to compare across naming, structure, business rules, and data flow.
+Given that this assessment allowed a full seven days, I used the days after the first working version to review everything with AI and upgrade my evaluation harness and human-readability rubric. I could have submitted a functional version earlier, but taking this time was important to me because I haven't worked on a team since incorporating AI into my workflow.
 
-Before introducing the readability rubric, I believed I could have written a more expressive and easier-to-follow backend myself. I still think there may be useful differences, but I might be rusty or overestimating myself. I would rather test that belief than simply claim it.
+Readable code affects how long it takes a teammate to review a change, investigate a problem, or add a feature. I used the time to build a repeatable way to check that the code I hand off is easy to follow and change.
 
-I would compare both versions against the same requirements, tests, and readability rubric. Then I would use AI to analyze the differences and help identify which choices make the code easier to understand and change. Passing the same tests would establish a correctness baseline; I would also examine whether business rules are easier to find, execution paths are easier to follow, and changes require less knowledge of unrelated code. Those findings would inform specific skills, clearer instructions, and better review checks in my harness. I would then test those changes on subsequent work.
-
-The value of that investment extends beyond this assessment. On a team, readable code affects the next person’s review time, their ability to investigate a problem, and their confidence changing behavior without breaking something else. Improving how I produce code could benefit every project that follows. If those improvements also help teammates understand and maintain the work, the benefits compound across the team.
-
-I also want to thank y’all for this exercise. It helped me identify something worth improving in how I work.
+I also want to thank y'all for this exercise. It helped me identify something worth improving in how I work.

@@ -7,6 +7,7 @@ class SourceSync < ApplicationRecord
     # Freshness uses the database clock, independent of a test's simulated visit date.
     database_now = connection.select_value("SELECT clock_timestamp()")
     stale = synced_at.nil? || synced_at < database_now - MAX_CACHE_AGE
+    # Response contract: Time or nil, boolean, and a warning string or nil.
     {
       "last_synced_at" => synced_at,
       "stale" => stale,

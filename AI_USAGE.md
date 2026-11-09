@@ -10,13 +10,24 @@ This record was compiled from the project history with AI assistance.
 | Codex subagents | Separate frontend, backend, readability, and review tasks during earlier passes. These were AI agents, not other developers. |
 | Muse | An additional AI review of the packaged work. Josh brought its findings back to Codex and asked it to check the audit against the code. |
 | Gemini | Additional AI assistance during development. |
+| RubyMine | Opening the active checkout, reading and navigating Rails code and routes, and viewing app output in the Run console while comparing behavior in Chrome. |
 | PowerShell, PostgreSQL, Docker, and Playwright/Chrome | Running setup, builds, database checks, backend tests, scale measurements, and browser checks. These are verification tools, not independent AI reviewers. |
 
-Josh supplied the product direction, questioned the assumptions, inspected screens and code, and asked for changes. The implementation was written for this exercise with synthetic data; it was not copied from a current or former employer. Josh used several agents to obtain additional feedback.
+Josh set the product and engineering direction, reviewed the app and its code, and evaluated proposed changes against the assessment. The implementation was written for this exercise with synthetic data; it was not copied from a current or former employer. Josh used several agents to obtain additional feedback.
+
+## Why RubyMine became part of the workflow
+
+Josh used RubyMine and Chrome to verify the active checkout directly. RubyMine brought the project files, controller navigation, Git changes, run configuration, and Rails request output into one development environment. Tracing a browser request through its route, controller action, and server output made it possible to compare what the code did with what the app showed.
+
+Reading the code in RubyMine exposed concerns that the AI's earlier reviews had not resolved: the responsibilities combined in DeskController, the behavior hidden behind a custom transaction helper, and the difficulty scanning the routes file. RubyMine became a practical way for Josh to inspect, question, and direct the work. It was a development and inspection tool, not another AI reviewer or proof that the code was readable.
+
+## Reusing the rubric
+
+Josh plans to use the human code-quality rubric on future projects, beyond this take-home. The rubric now treats clear controller responsibilities and easy-to-find routes as part of the standard for readable code. The reusable standard is whether a human engineer can find entry points, understand responsibilities, and trace and change behavior. Project-specific examples and exclusions should be adapted before reviewing another project; the rubric's evidence requirements still apply.
 
 ## How Josh used AI during development
 
-1. **Meta-prompting / reverse prompting.** Josh asked AI to help construct better prompts for deep investigations, including edge cases he had not considered, questions he did not know to ask, and assumptions worth challenging.
+1. **Meta-prompting / reverse prompting.** Josh asked AI to help construct better prompts for deep investigations, including edge cases, untested assumptions, and questions that could expose gaps in the design.
 2. **Requirements audits.** Josh asked AI to compare the implementation and submission documents against the assessment and flag missing requirements or contradictions.
 3. **Adversarial review.** Josh explicitly asked AI to challenge his choices and look for ways the system could fail, rather than assume the current design was correct or simply approve it.
 4. **Multi-agent review.** Josh used other agents to double-check implementations, proposed fixes, and earlier findings. Josh also asked one agent to verify another agent's criticism against the code.
@@ -32,9 +43,9 @@ Josh supplied the product direction, questioned the assumptions, inspected scree
 14. **Interview preparation.** Josh used AI to identify decisions and code paths he needed to explain, defend, and be able to change.
 15. **Implementation assistance.** Alongside these review techniques, Josh used AI to help write and revise code, tests, synthetic data, and technical documentation. AI helped implement the project as well as review it.
 
-## Where Josh overrode or corrected the AI
+## Product and engineering decisions Josh led
 
-These examples include mistakes in AI output and ideas Josh explored before deciding to cut them. Josh kept the reasons for changing direction because they show how Josh evaluated the work, including approaches that are no longer in the app.
+These examples show how Josh evaluated AI suggestions, tested assumptions, and made decisions about what belonged in the final app.
 
 ### Scope and the examiner's experience
 
@@ -60,7 +71,7 @@ These examples include mistakes in AI output and ideas Josh explored before deci
 
 10. **Uniform phone numbers and unsafe cleanup.** Josh noticed that the seed did not exercise the brief's free-text phone field. Josh requested punctuation variants, country prefixes, missing data, and junk, plus malformed email cases. Josh rejected wording suggesting the app could force PMS staff to enter clean data. The system must preserve the source, normalize recognizable formatting, reject unsafe destinations, and use another permitted channel when available.
 
-11. **Hiding the original invalid number.** Josh objected to seeing only "No valid phone number" when the PMS contained a value. The staff view now shows the original entry and separately indicates whether it can be used for SMS. Rejecting it for automatic delivery should not erase information staff need to inspect.
+11. **Hiding the original invalid number.** Josh identified that the staff view hid the original PMS entry behind the message "No valid phone number." The staff view now shows the original entry and separately indicates whether it can be used for SMS. Rejecting it for automatic delivery should not erase information staff need to inspect.
 
 12. **Contacting a child or overlooking the guarantor.** Josh explicitly required following the minor's guarantor link and using the adult's contact information even if the child had their own number. The implementation also checks adult authorization and channel permissions. If the birthdate is missing, the system cannot determine whether the patient is a child or an adult, so automatic outreach is blocked and the front desk gets a task to fix the birthdate instead.
 
@@ -74,9 +85,9 @@ These examples include mistakes in AI output and ideas Josh explored before deci
 
 16. **Checking everything every 30 seconds.** Josh challenged repeated full pulls and the idea that front-desk staff might need to run a rescan manually. Josh asked how new appointments would enter the sending backlog. The app now refreshes automatically every five minutes and runs a daily clinic send batch at 10 AM with catch-up before 6 PM. Appointments and send history provide the backlog. The earlier estimate equating daily appointment volume with snapshot size was also corrected; those are different quantities.
 
-17. **Defending the first reminder cadence.** Josh explored Friday bulk outreach and grouped weekly visits, briefly considered a rolling window, then asked for an audit that treated none of those decisions as automatically correct. The accepted policy became day-7 SMS, unanswered day-6 email, unanswered day-3 request, and day-1 reminder/request. Earlier weekly grouping is no longer the current behavior and must not imply that one ambiguous YES confirms several appointments.
+17. **Testing the first reminder cadence.** Josh explored Friday bulk outreach and grouped weekly visits, briefly considered a rolling window, then asked for an audit that treated none of those decisions as automatically correct. The accepted policy became day-7 SMS, unanswered day-6 email, unanswered day-3 request, and day-1 reminder/request. Earlier weekly grouping is no longer the current behavior and must not imply that one ambiguous YES confirms several appointments.
 
-18. **Removing the final reminder to save money.** Josh explicitly wanted a day-before courtesy reminder even when the patient had confirmed early. Josh distinguished that message from another confirmation request and gave recent emergency bookings as a reason to avoid unnecessary repetition. Codex initially placed email on the wrong day and included a reply request in the confirmed courtesy template; Josh corrected both. The final schedule balances message cost with usable reminders rather than minimizing sends alone.
+18. **Keeping the day-before courtesy reminder.** Josh explicitly wanted a day-before courtesy reminder even when the patient had confirmed early. Josh distinguished that message from another confirmation request and gave recent emergency bookings as a reason to avoid unnecessary repetition. Codex initially placed email on the wrong day and included a reply request in the confirmed courtesy template; Josh corrected both. The final schedule balances message cost with usable reminders rather than minimizing sends alone.
 
 19. **Treating every YES-containing message as confirmation.** Josh wanted simple affirmative variants recognized, but "yes but call me," NO, and unclear wording routed to staff. Josh also required the tester to type arbitrary text rather than use only fixed buttons. Later matching checks addressed shared numbers and multiple appointments so the selected simulator screen could not stand in for a real, unambiguous reply match.
 
@@ -92,15 +103,27 @@ These examples include mistakes in AI output and ideas Josh explored before deci
 
 ### Judging and directing the AI's work
 
-25. **The Rails migration losing the original experience.** Josh chose Rails and React because he knows that stack, then called out the loss of the earlier Flask board, visual status distinctions, detail layout, and leadership comparison. Josh's reference was the earlier product experience, not just a checklist against the brief. Codex restored those concepts; changing frameworks was not a reason to lower usability.
+25. **The Rails migration losing the original experience.** Josh chose Rails and React for the implementation and checked that the rewrite retained the earlier Flask board, visual status distinctions, detail layout, and leadership comparison. Josh's reference was the earlier product experience, not just a checklist against the brief. Codex restored those concepts; changing frameworks was not a reason to lower usability.
 
-26. **Calling code readable because it used Rails patterns.** Josh repeatedly found dense SQL after asking for understandable Active Record, then challenged hundreds of added lines with no cleanup. Josh broadened the request from one pasted query to the entire frontend and backend. That rewrite still failed Josh's standard: services, models, serializers, and small files had not made the execution path clear. Later work removed internal flattened hashes, circular coordinator delegation, duplicate paths, and vague names. Remaining SQL is deliberately at database-specific boundaries. The standard is whether a human can trace and change the behavior.
+26. **Making execution paths easier to follow.** Josh asked for readable Active Record code and found that several revisions still used dense SQL or left old code paths in place. Josh extended the review from one query to the frontend and backend and evaluated how the pieces worked together. The review found that splitting code into services, models, and serializers had not made the request flow clear. Later work removed internal flattened hashes, circular coordinator delegation, duplicate paths, and vague names. Remaining SQL is deliberately at database-specific boundaries. The standard is whether a human can trace and change the behavior.
 
-27. **Accepting another agent's audit unquestioningly.** Josh sent packages to Muse, then asked Codex to audit Muse's findings against the actual code. Muse retracted the batch-marker failure claim after the transaction boundary was established. Proposed timestamp/truncation protections did not already exist, and a 45-day import window was unsafe with missing-row retirement. Other findings, including read-only GET screens, outage behavior, language handling, and readability, drove changes. An external AI review was another source to examine, not an authority to follow blindly.
+27. **Verifying another agent's audit against the code.** Josh sent packages to Muse, then asked Codex to audit Muse's findings against the actual code. Muse retracted the batch-marker failure claim after the transaction boundary was established. Proposed timestamp/truncation protections did not already exist, and a 45-day import window was unsafe with missing-row retirement. Other findings, including read-only GET screens, outage behavior, language handling, and readability, drove changes. An external AI review was another source to examine, not an authority to follow blindly.
 
-28. **Missing the duplicated send window repeatedly.** Muse caught one path using 9 AM while another used 10 AM after earlier reviews said the work was ready. Josh explicitly authorized one 10 AM–6 PM constant, a drift regression, named policy/lock constants, and clearer names. This correction matters because the AI's earlier confidence did not establish rule consistency.
+28. **Keeping the send window consistent.** Muse caught one path using 9 AM while another used 10 AM after earlier reviews said the work was ready. Josh explicitly authorized one 10 AM–6 PM constant, a drift regression, named policy/lock constants, and clearer names. This correction matters because the AI's earlier confidence did not establish rule consistency.
 
 29. **Stale and dead code surviving cleanup.** Josh requested a dedicated audit and then removal of the confirmed leftovers. Codex deleted an unused pending-change method, an unused event scope, and unused CSS, and reused the shared setup lock. A completed refactor must remove superseded code and stale instructions, not just add the new path.
+
+30. **Separating controller responsibilities.** In RubyMine, Josh identified that DeskController handled front-desk, patient, and leadership requests, and that a shared transaction helper made the request flow harder to follow. He set a clearer boundary for each area. Codex split patient, leadership, workspace-selection, and demo actions into their own controllers, kept front-desk actions in DeskController, and centralized request transactions, CSRF protection, and error handling in ApplicationController. The review showed why passing tests and rubric scores alone could not settle whether the code was easy to follow.
+
+31. **Making routes easier to find and review.** Josh identified route discoverability as the next issue after the controller split. Codex separated browser-page routes from API routes and grouped the API by workspace selection, front desk, patient inbox, leadership, and demo controls. The HTTP methods, paths, controller actions, and declaration order were checked against the previous file and preserved. The reusable rubric now checks whether an engineer can find entry points and see which controller owns them, without prescribing a fixed format or controller count.
+
+32. **Moving database setup to a standard Rails workflow.** While reviewing installation and seeding, Josh identified a maintenance risk: large SQL scripts handled schema setup, demo upgrades, and sample data without Rails migrations. He directed Codex to use versioned Rails migrations for schema changes and Ruby seeds for example data. He chose to retire the old demo upgrade paths and regenerate disposable rows. The new setup preserves useful sample conversations and reporting examples, the supplied source table structure, and SELECT-only runtime access to the source database. This separated schema changes from demo data and addressed a gap earlier automated reviews had missed.
+
+33. **Setting performance targets and leading the test audit.** The initial backend test phase took **13 minutes 44 seconds**. Josh called for a performance audit and set a one-minute target for the entire command, including startup and database setup. When the initial diagnosis focused on the cost of one reset, he brought the focus back to the cumulative cost across the suite. The audit found that 52 test setups rebuilt the entire demo.
+
+    - **Seeding and fixture setup.** Codex reduced seeding overhead and replaced repeated rebuilds with copies of a saved baseline. All 79 tests passed, but the full command still took **8 minutes 10 seconds**, well above the target Josh had set.
+    - **Test-by-test code review.** Josh directed a review of each test to find avoidable work without waiting for timing results. It found repeated deletes and inserts across 16 tables, redundant cleanup, and seed tests that rebuilt the same data. Codex changed most tests to reuse one seeded state and roll back their changes, while keeping dedicated paths for real commits, concurrent workers, and full resets. All 82 tests passed in **1 minute 54 seconds** end to end.
+    - **Test environment and startup.** Josh set a stretch goal of under 30 seconds. Codex disabled Rails code reloading during tests, reused identical responses, and simplified startup. The fastest complete run passed all 82 tests in **53.1 seconds**, an 89% reduction in elapsed time from the earlier **8 minutes 10 seconds**. A repeat of the standard command took **76.5 seconds**. Separate Ruby workers and a boot cache did not beat the best serial run and stayed out of the project. The best run met the one-minute target; the 30-second goal was not reached. The [performance audit](TEST_PERFORMANCE_AUDIT.md) records the timings and run conditions.
 
 ## Other issues found through review and checks
 

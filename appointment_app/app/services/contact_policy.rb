@@ -1,4 +1,6 @@
 class ContactPolicy
+  SMS_CHANNEL = "SMS"
+  EMAIL_CHANNEL = "Email"
   ADULT_AGE_YEARS = 18
   MAX_EMAIL_BYTES = 254
   MAX_EMAIL_LOCAL_BYTES = 64
@@ -78,7 +80,7 @@ class ContactPolicy
 
   def hold_code(visit, contact: for_visit(visit))
     return :patient_mapping unless visit.patient
-    return :appointment_time if !visit.starts_at || visit.start_at.sunday?
+    return :appointment_time if !visit.starts_at_utc || visit.start_at.sunday?
     return :missing_age unless visit.patient.birthdate
     return :authorized_adult unless contact
     return :no_contact unless contact.phone || contact.email
@@ -93,9 +95,9 @@ class ContactPolicy
   def destinations(visit, contact:, opt_outs:)
     channels = {}
     if contact.phone && visit.sms_permitted? && !opt_outs.include?(contact.phone)
-      channels["SMS"] = contact.phone
+      channels[SMS_CHANNEL] = contact.phone
     end
-    channels["Email"] = contact.email if contact.email && visit.email_permitted?
+    channels[EMAIL_CHANNEL] = contact.email if contact.email && visit.email_permitted?
     channels
   end
 

@@ -66,7 +66,7 @@ docker compose --profile test run --rm test
 
 The suite creates isolated databases ending in `_test` and freezes time only in tests. It checks the source schema and grants, seed dates, cadence, duplicate prevention, reply matching, guardian/consent rules, outages, source changes, follow-up history, and reporting. It does not modify the running demo's databases. After code changes, run `docker compose build` before testing.
 
-Native equivalent from `appointment_app/`: set `DENTAL_DATABASE_URL` to a disposable database ending in `_test`, set `APP_ADMIN_URL` and `PMS_READER_URL` for the same cluster, and run `bundle exec ruby test/all.rb`. Test setup provisions both isolated databases.
+Native equivalent from `appointment_app/`: set `DENTAL_DATABASE_URL` to a disposable database ending in `_test`, set `APP_ADMIN_URL` and `PMS_READER_URL` for the same cluster, and run `ruby test/all.rb`. The app loads its locked gems through Bundler, and test setup provisions both isolated databases. Add `--verbose` to see each test's time.
 
 ### Browser checks
 
@@ -95,21 +95,25 @@ This creates/replaces only `apex_scale_test` and `apex_scale_source_test`. It se
 | `app/services/pms_replica.rb` | Only runtime connection to the SELECT-only source. |
 | `app/services/pms_snapshot.rb` | Transactional cache import. |
 | `app/services/reminder_runner.rb` | Automatic refresh, follow-up maintenance, daily batches. |
-| `app/services/reminder_flow.rb` | Coordinates eligible visits, delivery, and confirmation. |
+| `app/services/reminder_flow.rb` | Reconciles visit revisions and owns the daily batch transaction. |
+| `app/services/reminder_sender.rb` | Applies recipient/schedule decisions and records fake deliveries and contact work. |
 | `app/services/reminder_schedule.rb` | Day 7, 6, 3, and 1 decisions. |
 | `app/services/receive_reply.rb` | Matches a sent receipt and recipient before confirming or requesting review. |
 | `app/services/contact_policy.rb` | Normalizes contact fields and selects an authorized adult. |
 | `app/models/visit.rb` | Converts clinic wall time and confirms only the current appointment revision. |
 | `app/services/follow_up_workflow.rb` | Opens, reopens, and closes follow-up issues. |
 | `app/models/`, `app/queries/`, `app/serializers/` | Records and relationships, screen reads, and explicit response fields. |
-| `app/controllers/desk_controller.rb` | Workspace scope, queries, staff actions. |
+| `app/controllers/desk_controller.rb` | Front-desk appointments, board, case details, and staff actions. |
 | `app/services/record_follow_up.rb` | Explicit staff-action inputs, ownership/version checks, and outcome recording. |
 | `app/frontend/screens/` | One React file per screen. |
 | `app/frontend/format.js` | Shared date formatting and confirmation/reply labels. |
 | `test/reply_test.rb` | Bounded reply fixtures: recipient matching, ambiguity, and review transitions. |
-| `db/replica/` | Supplied source schema and synthetic fixtures. |
+| `test/contact_policy_test.rb` | Phone/email normalization and adult-recipient selection without a demo reset. |
+| `db/migrate/`, `db/schema.rb` | Versioned app database changes and the generated Rails schema. |
+| `db/seeds.rb`, `app/services/demo_seed.rb` | Load readable Ruby demo records after importing the source. |
+| `db/replica/migrate/`, `db/replica/seeds.rb` | Reproduce the supplied source tables and create fake source records during setup only. |
 
-The app uses Active Record models, plain Ruby services and serializers, esbuild, and one shared `usePage` hook. Internal workflows use model records; serializers define screen responses. Start with `ReminderSchedule` for timing, `ContactPolicy` for recipients, and `ReceiveReply` for reply handling. SQL is retained for database setup and fixtures, the bulk replica import, database locks, and the database clock. Ordinary screens and workflow record operations use models. Full snapshot imports retain reporting history and guarantor-only patients. Measure the live dataset before designing bounded reads with explicit checks for missing tracked IDs.
+The app uses Active Record models, plain Ruby services and serializers, esbuild, and one shared `usePage` hook. Internal workflows use model records; serializers define screen responses. Start with `ReminderSchedule` for timing, `ContactPolicy` for recipients, and `ReceiveReply` for reply handling. Rails migrations define the tables, and Ruby seeds build the examples. SQL remains for PostgreSQL database/account permissions, the bulk replica import, locks, the database clock, and the isolated scale fixture. Ordinary screens and workflow record operations use models. Full snapshot imports retain reporting history and guarantor-only patients. Measure the live dataset before designing bounded reads with explicit checks for missing tracked IDs.
 
 For case and calendar reply status, follow `Visit#latest_patient_reply` → `AppointmentSerializer` → `confirmationLabel` in `app/frontend/format.js`. A recorded confirmation remains historical fact; an open reply review takes precedence in the displayed label. `declined_reply` identifies a whole-message NO, separately from no response.
 
@@ -123,3 +127,24 @@ The package contains application source, setup scripts, dependency lockfiles, te
 - [ARCHITECTURE.md](ARCHITECTURE.md): components, data flow, and states.
 - [AI_USAGE.md](AI_USAGE.md): tools, uses, and corrections.
 - [Human code-quality rubric](apex-human-code-quality-rubric-2026-11-06.md): code-review criteria.
+- [Project context](PROJECT_CONTEXT.md) helps reviewers find code and decisions.
+- [Test performance audit](TEST_PERFORMANCE_AUDIT.md) records the test timings and run conditions.
+
+Controller responsibilities: `ApplicationController` shares request transactions and error handling; `DeskController` handles front-desk work; `PatientsController` handles inboxes and replies; `OperationsController` handles leadership reports; `WorkspacesController` serves the React shell and workspace selection; `DemoController` handles synthetic reset controls. Existing URLs and workspace access checks are preserved.
+
+## Database changes and demo data
+
+First installation still starts with `docker compose up --build -d`, or the native launcher above. `bin/setup.rb` provisions the database accounts, runs the replica migrations and Ruby seed, then runs the app migrations and `db/seeds.rb`. PostgreSQL account creation and SELECT-only grants remain a small setup-only SQL step.
+
+For later app-table changes, from `appointment_app/` with the app database URL configured:
+
+```sh
+bundle exec ruby bin/rails generate migration DescribeYourChange
+bundle exec ruby bin/rails db:migrate
+bundle exec ruby bin/rails db:migrate:status
+bundle exec ruby bin/rails db:seed
+```
+
+`db:seed` leaves an already-seeded demo alone. Use **Reset demo** to rebuild example conversations and follow-ups from the current source without changing the source database. The source fixture's writable Rails models are loaded only by setup and tests; runtime still reads it through the SELECT-only login.
+
+This version starts a new migration history. It does not upgrade the earlier SQL-based demo layout. To replace an older Docker demo, use `docker compose down -v`, then start again. This discards the disposable demo data. For native Windows, stop the app and recreate its two disposable databases before running the launcher. Normal restarts after this one-time rebuild retain data and run only pending migrations.

@@ -1,7 +1,7 @@
 class AppointmentsQuery
   def initialize(flow, clinic, date: nil)
     @flow = flow
-    @clinic_id = clinic.fetch("id")
+    @clinic_id = clinic.id
     @date = date
   end
 
@@ -12,7 +12,7 @@ class AppointmentsQuery
     return calendar_visits(visits) if @date
 
     visits.filter_map do |visit|
-      next if visit.starts_at && visit.starts_at <= @flow.now
+      next if visit.starts_at_utc && visit.starts_at_utc <= @flow.now
 
       AppointmentSerializer.new(visit: visit, hold: hold_reason(visit), issues: visible_issues(visit)).as_json
     end
@@ -22,9 +22,9 @@ class AppointmentsQuery
 
   def hold_reason(visit)
     return "Awaiting PMS update. Reminders paused for this time." if @pending_changes.include?(visit.id)
-    return if visit.starts_at && visit.starts_at <= @flow.now
+    return if visit.starts_at_utc && visit.starts_at_utc <= @flow.now
 
-    @flow.hold(visit) || ("No automated contact permission." unless visit.sms_permitted? || visit.email_permitted?)
+    @flow.contact_policy.hold(visit) || ("No automated contact permission." unless visit.sms_permitted? || visit.email_permitted?)
   end
 
   def visible_issues(visit)

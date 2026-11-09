@@ -25,11 +25,8 @@ module Database
   end
 
   # Setup connects with its own credential; application models never use it.
-  def self.provision(url)
-    PG.connect(url) do |connection|
-      connection.type_map_for_results = PG::BasicTypeMapForResults.new(connection)
-      yield connection
-    end
+  def self.provision(url, &block)
+    PG.connect(url, &block)
   end
 
   # Imports/reset take the exclusive snapshot lock; clinic work shares it, then locks its clinic.
@@ -61,10 +58,26 @@ module Database
     def initialize(connection)
       @connection = connection
       @raw = connection.raw_connection
-      @raw.type_map_for_results = PG::BasicTypeMapForResults.new(@raw)
+      # The PG constructor reads the type catalog; reuse it for this pooled connection.
+      cached_types = @raw.instance_variable_get(:@appointment_flow_result_types)
+      if cached_types && cached_types.first == @raw.backend_pid
+        @result_types = cached_types.last
+      else
+        @result_types = PG::BasicTypeMapForResults.new(@raw)
+        @raw.instance_variable_set(:@appointment_flow_result_types, [@raw.backend_pid, @result_types])
+      end
     end
 
-    delegate :exec, :exec_params, :quote_ident, :escape_literal, to: :@raw
+    delegate :quote_ident, :escape_literal, to: :@raw
+
+    # Decode SQL results without replacing Rails' UTC timestamp decoder.
+    def exec(sql)
+      @raw.exec(sql).map_types!(@result_types)
+    end
+
+    def exec_params(sql, parameters)
+      @raw.exec_params(sql, parameters).map_types!(@result_types)
+    end
 
     def transaction
       @connection.transaction do

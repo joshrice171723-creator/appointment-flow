@@ -2,12 +2,12 @@ class CaseDetailQuery
   def self.call(flow, entry, staff, clinic)
     case_fields = entry.attributes.merge("owner" => entry.owner&.name)
     if entry.state == "resolved"
-      case_fields["resolution"] = flow.resolutions(clinic["id"], case_id: entry.id)[entry.id]
+      case_fields["resolution"] = flow.follow_ups.resolutions(clinic.id, case_id: entry.id)[entry.id]
     end
-    patient = ContactProfilesQuery.call(clinic["id"], patient_id: entry.patient_id).first
+    patient = ContactProfilesQuery.call(clinic.id, patient_id: entry.patient_id).first
     if patient
       contact = flow.contact_policy.recipient(
-        patient: patient, permission: patient.contact_permission_for(clinic["id"]), timezone: clinic["timezone"]
+        patient: patient, permission: patient.contact_permission_for(clinic.id), timezone: clinic.setting.timezone
       )
       phone_on_file = contact ? contact.phone_on_file : patient.wireless_phone
       contact_fields = contact&.to_h&.slice(:phone, :email, :language)
@@ -24,7 +24,7 @@ class CaseDetailQuery
       .map { |issue| FollowUpIssueSerializer.new(issue, visible: person.present?).as_json }
     history = person ? ActivityHistoryQuery.call(entry, clinic) : []
     visits = if person
-      patient_visits = Visit.current.for_clinic(clinic["id"]).for_patient(entry.patient_id)
+      patient_visits = Visit.current.for_clinic(clinic.id).for_patient(entry.patient_id)
         .chronological.with_context.includes(:events).to_a
       open_issues = FollowUpIssue.open.where(visit_id: patient_visits.map(&:id)).order(:id).group_by(&:visit_id)
       patient_visits.map do |visit|
@@ -37,7 +37,7 @@ class CaseDetailQuery
       []
     end
     {
-      case: case_fields, staff: staff, clinic: clinic, person: person,
+      case: case_fields, staff: staff.attributes, clinic: ClinicSerializer.as_json(clinic), person: person,
       history: history, visits: visits, sync_status: flow.sync_status, issues: issues
     }
   end

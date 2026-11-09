@@ -1,6 +1,10 @@
 require_relative "test_helper"
 
 class FlowTest < Minitest::Test
+  self.committed_demo_tests = %w[
+    test_concurrent_runs_do_not_duplicate_delivery
+  ]
+
   include Rack::Test::Methods
 
   def app = Rails.application
@@ -8,11 +12,7 @@ class FlowTest < Minitest::Test
   def setup
     url = ENV.fetch("DENTAL_DATABASE_URL", "")
     abort "Set DENTAL_DATABASE_URL to a disposable database ending in _test." unless URI(url).path&.end_with?("_test")
-    Database.open do |db|
-      db.transaction do
-        ReminderFlow.new(db).restore_demo
-      end
-    end
+    restore_demo_fixture
     get "/"
     assert last_response.ok?
     header "X-CSRF-Token", last_response.body[/name="csrf-token" content="([^"]+)"/, 1]
@@ -34,7 +34,7 @@ class FlowTest < Minitest::Test
       db.transaction do
         flow = ReminderFlow.new(db)
         flow.import_snapshot
-        flow.clinics.sum { |clinic| flow.run(clinic["id"]) }
+        Clinic.messaging_enabled.sum { |clinic| flow.run(clinic.id) }
       end
     end
   end
@@ -193,7 +193,7 @@ class FlowTest < Minitest::Test
           receipt = Message.sent.where(patient_id: patient_id).sole
           assert_equal "SMS", receipt.channel
 
-          assert_equal "Texts stopped for this number.", flow.reply(
+          assert_equal "Texts stopped for this number.", ReceiveReply.new(now: flow.now).reply(
             visit: visit, text: "STOP", receipt: receipt, request_key: "new-contact-stop"
           )
           permission.update!(email: false)
@@ -202,7 +202,7 @@ class FlowTest < Minitest::Test
           assert OptOut.exists?(clinic_id: 1, destination: receipt.destination)
           loaded = flow.load_visits(1, ids: [visit.id]).sole
           destinations = flow.contact_policy.destinations(
-            loaded, contact: flow.recipient(loaded),
+            loaded, contact: flow.contact_policy.for_visit(loaded),
             opt_outs: OptOut.where(clinic_id: 1).pluck(:destination).to_set
           )
           assert_empty destinations
@@ -219,7 +219,7 @@ class FlowTest < Minitest::Test
         flow.execute_sql_rows("UPDATE desk.clinic_settings SET timezone='America/Unmapped' WHERE clinic_id=1")
         assert_equal 0, flow.run(1)
         visit = flow.load_visits(1).find { |item| item["appointment_id"] == 123 }
-        assert_equal "Appointment time needs review.", flow.hold(visit)
+        assert_equal "Appointment time needs review.", flow.contact_policy.hold(visit)
       end
     end
   end
@@ -236,7 +236,9 @@ class FlowTest < Minitest::Test
       assert_equal 0, db.transaction { flow.run(1) }
       flow.sync_status.fetch("last_synced_at")
     end
-    ENV["PMS_READER_URL"] = "postgresql://pms_reader@127.0.0.1:1/missing"
+    unavailable_source = URI(source_url)
+    unavailable_source.path += "_unavailable"
+    ENV["PMS_READER_URL"] = unavailable_source.to_s
     error = assert_raises(ReminderFlow::Conflict) { run_reminders }
     assert_match(/PMS snapshot unavailable/, error.message)
     assert_equal before, Database.open { |db| ReminderFlow.new(db).sync_status.fetch("last_synced_at") }
@@ -282,7 +284,7 @@ class FlowTest < Minitest::Test
         flow = at.call("2026-11-10 12:00-06")
         flow.run(991)
         assert flow.execute_sql_first_row("SELECT id FROM desk.issues WHERE visit_id=$1 AND code='no_response' AND resolved_at IS NULL", visit["id"])
-        assert_equal "Appointment confirmed.", flow.reply(visit: visit, text: "YES", receipt: Message.find(receipt.fetch("id")), request_key: SecureRandom.hex(16))
+        assert_equal "Appointment confirmed.", ReceiveReply.new(now: flow.now).reply(visit: visit, text: "YES", receipt: Message.find(receipt.fetch("id")), request_key: SecureRandom.hex(16))
         assert_equal "resolved", flow.execute_sql_first_row("SELECT state FROM desk.cases WHERE clinic_id=991").fetch("state")
         assert_equal 0, at.call("2026-11-11 09:59-06").run(991)
         assert_equal 1, at.call("2026-11-11 10:00-06").run(991)
@@ -310,57 +312,6 @@ class FlowTest < Minitest::Test
     assert_equal ["scheduled", "unknown"], visit.values_at("status", "outcome")
     get "/api/board?clinic=1"
     assert_equal "resolved", json.fetch("cases").find { |entry| entry["name"] == "Demo Patient #102" }.fetch("state")
-  end
-
-  def test_staff_entered_phone_formats
-    flow = ReminderFlow.new(nil)
-    ["5125550102", "(512) 555-0102", "512.555.0102", "1-512-555-0102",
-     " +1 (512) 555\u20110102 ", "512\u00a0555\u20130102"].each do |value|
-      assert_equal "+15125550102", flow.phone(value), value.inspect
-    end
-    [nil, "", "555-0102", "Old number: 512-555-0102", "512-555-0102 x204",
-     "512-555-0102 or 512-555-0103", "LQ nine five - 32", "+44 20 7946 0958",
-     "(512 555-0102", "512/555/0102", "512\n555-0102"].each do |value|
-      assert_nil flow.phone(value), value.inspect
-    end
-  end
-
-  def test_staff_entered_email_formats
-    flow = ReminderFlow.new(nil)
-    assert_equal "Pat.Smith+Visits@example.test", flow.address(" \tPat.Smith+Visits@EXAMPLE.TEST\u00a0")
-    [nil, "", "Pat Smith <pat@example.test>", "pat@example.test; other@example.test",
-     "pat..smith@example.test", ".pat@example.test", "pat@-example.test", "pat@example", "pat@example.test\n"].each do |value|
-      assert_nil flow.address(value), value.inspect
-    end
-  end
-
-  def test_minors_use_only_their_authorized_adults_for_reminders_and_replies
-    run_reminders
-
-    Database.open do |db|
-      sent = ReminderFlow.new(db).execute_sql_rows(<<~SQL)
-        SELECT patient_id,recipient_id,channel,destination FROM desk.messages
-        WHERE patient_id IN (161,167,168) ORDER BY patient_id,id
-      SQL
-      assert_equal [
-        {"patient_id" => 161, "recipient_id" => 190, "channel" => "SMS", "destination" => "+15125550191"},
-        {"patient_id" => 161, "recipient_id" => 190, "channel" => "SMS", "destination" => "+15125550191"},
-        {"patient_id" => 167, "recipient_id" => 191, "channel" => "Email", "destination" => "Casey.Reed@example.test"}
-      ], sent
-    end
-
-    open_desk
-    riley, jordan, taylor = [101161, 101167, 101168].map do |id|
-      visits.find { |visit| visit["appointment_id"] == id }
-    end
-    assert_equal "Verify an authorized adult before contacting this patient.", taylor.fetch("hold")
-    assert_equal "Appointment confirmed.", send_reply(riley, "YES", "SMS")["message"]
-
-    Database.open do |db|
-      db.exec("UPDATE desk.people SET authorized_guarantor_id=NULL WHERE patient_id=167 AND clinic_id=1")
-    end
-    assert_equal "Reply sent to Needs attention.", send_reply(jordan, "YES", "Email")["message"]
-    assert_nil visits.find { |visit| visit["appointment_id"] == 101167 }["confirmed_at"]
   end
 
   def test_reminder_run_uses_email_when_the_phone_field_contains_a_note
@@ -404,8 +355,11 @@ class FlowTest < Minitest::Test
     october = rows.select { |row| row["outcome_month"] == "2026-10" }
     assert_equal 2, october.length
     austin, phoenix = october.sort_by { |row| row.fetch("clinic_id") }
-    assert_equal 135, austin["total"]
-    assert_equal 135, phoenix["total"]
+    previous_month = TEST_NOW.to_date.prev_month
+    open_days = (previous_month.beginning_of_month..previous_month.end_of_month).count { |day| !day.sunday? }
+    expected_monthly_visits = open_days * 5
+    assert_equal expected_monthly_visits, austin["total"]
+    assert_equal expected_monthly_visits, phoenix["total"]
     assert_operator austin["completed"].fdiv(austin["total"]), :>, phoenix["completed"].fdiv(phoenix["total"])
     october.each do |row|
       assert_equal row["total"], row.values_at("completed", "rescheduled", "canceled", "unknown").sum
@@ -421,36 +375,6 @@ class FlowTest < Minitest::Test
     assert_equal 409, last_response.status
   end
 
-  def test_demo_schedule_has_five_daily_visits_and_one_repeat_patient_per_week
-    Database.open do |db|
-      flow = ReminderFlow.new(db)
-      days = flow.execute_sql_rows(<<~SQL)
-        SELECT clinic_id,start_at::date AS day,count(*) AS visits
-        FROM pms.appointments GROUP BY clinic_id,day
-      SQL
-      assert_equal 79, days.length
-      assert days.all? { |day| day["visits"] == 5 && !day["day"].sunday? }
-
-      weeks = flow.execute_sql_rows(<<~SQL)
-        SELECT clinic_id,week,count(*) FILTER (WHERE visits=3) AS repeat_patients,
-          max(visits) AS max_visits,sum(visits) AS total
-        FROM (
-          SELECT clinic_id,date_trunc('week',start_at) AS week,patient_id,count(*) AS visits
-          FROM pms.appointments GROUP BY clinic_id,week,patient_id
-        ) patient_weeks
-        GROUP BY clinic_id,week
-      SQL
-      assert_equal 15, weeks.length
-      assert weeks.all? { |week| week["max_visits"] <= 3 && week["repeat_patients"] == (week["total"] >= 15 ? 1 : 0) }
-      visits_per_patient = flow.execute_sql_first_row(<<~SQL)
-        SELECT max(visits) AS maximum FROM (
-          SELECT count(*) AS visits FROM pms.appointments GROUP BY patient_id
-        ) totals
-      SQL
-      assert_operator visits_per_patient.fetch("maximum"), :<=, 6
-    end
-  end
-
   def test_routine_source_edit_preserves_confirmation
     open_desk
     kelly = visits.find { |visit| visit["appointment_id"] == 123 }
@@ -460,8 +384,6 @@ class FlowTest < Minitest::Test
     end
     Database.open { |db| db.transaction { ReminderFlow.new(db).reconcile_appointments(1) } }
     assert visits.find { |visit| visit["appointment_id"] == 123 }["confirmed_at"]
-  ensure
-    Database.open { |db| db.transaction { ReminderFlow.new(db).import_snapshot } }
   end
 
   def test_stop_preserves_permitted_email_fallback
@@ -490,7 +412,7 @@ class FlowTest < Minitest::Test
     assert_equal 409, last_response.status
     get "/api/patient", clinic: 1, patient: 102
     inbox = json
-    assert_equal [1], inbox.fetch("clinics").map { |clinic| clinic["id"] }
+    assert_equal [1], inbox.fetch("clinics").map { |clinic| clinic.fetch("id") }
     assert_equal [1], inbox.fetch("patients").map { |patient| patient["clinic_id"] }.uniq
     assert_equal %w[Email SMS], inbox.fetch("messages").map { |message| message.fetch("channel") }.uniq.sort
     maya = inbox.fetch("messages").find { |message| message["patient_id"] == 102 && message["channel"] == "SMS" }
@@ -502,8 +424,6 @@ class FlowTest < Minitest::Test
   end
 
   def test_calendar_and_resolved_examples
-    send_json("/api/enter", workspace: "demo")
-    assert_equal "Synthetic walkthrough restored.", send_json("/api/demo", action_name: "reset").fetch("message")
     open_desk
     get "/api/appointments?clinic=1&date=today"
     calendar = json
@@ -564,7 +484,7 @@ class FlowTest < Minitest::Test
 
   def test_patient_flow_retires_past_follow_ups_but_preserves_history
     open_desk
-    maya, noah = [102, 103].map { |id| visits.find { |visit| visit["appointment_id"] == id } }
+    maya, noah = visits.index_by { |visit| visit.fetch("appointment_id") }.values_at(102, 103)
     send_reply(noah, "Please call me.", "Email")
     Database.open do |db|
       db.transaction do
@@ -576,7 +496,7 @@ class FlowTest < Minitest::Test
         SQL
         flow.reconcile_appointments(1)
         future = flow.load_visits(1).find { |visit| visit["appointment_id"] == 990102 }
-        flow.issue(future, "no_response", "Confirmation needed for the upcoming visit.")
+        flow.follow_ups.issue(future, "no_response", "Confirmation needed for the upcoming visit.")
         db.exec(<<~SQL)
           UPDATE pms.appointments SET status='complete' WHERE id=102;
           UPDATE pms.appointments SET status='broken' WHERE id=103;
@@ -595,11 +515,6 @@ class FlowTest < Minitest::Test
     assert issues.find { |issue| issue["appointment_id"] == 102 }.fetch("resolved_at")
     refute issues.find { |issue| issue["appointment_id"] == 990102 }.fetch("resolved_at")
     assert_equal "Reply saved to message history.", send_reply(maya, "YES", "SMS")["message"]
-  ensure
-    Database.open do |db|
-      db.transaction { ReminderFlow.new(db).import_snapshot }
-      db.exec("DELETE FROM pms.appointments WHERE id=990102")
-    end
   end
 
   def test_pms_reschedule_shapes_retire_old_visits_and_replies
@@ -634,10 +549,6 @@ class FlowTest < Minitest::Test
     end
   ensure
     ENV["PMS_READER_URL"] = source_url
-    Database.open do |db|
-      db.transaction { ReminderFlow.new(db).import_snapshot }
-      db.exec("DELETE FROM pms.appointments WHERE id=990103")
-    end
   end
 
   def test_canceled_outcome_holds_reminders_while_replica_catches_up
@@ -707,11 +618,6 @@ class FlowTest < Minitest::Test
       assert_equal "missing", status
       assert_equal "unknown", Appointment.find(990_201).outcome
       assert_equal rescheduled_before, november.call(db).fetch("rescheduled")
-    end
-  ensure
-    Database.open do |db|
-      db.transaction { ReminderFlow.new(db).import_snapshot }
-      db.exec("DELETE FROM pms.appointments WHERE id=990201")
     end
   end
 end

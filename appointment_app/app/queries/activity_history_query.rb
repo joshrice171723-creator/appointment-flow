@@ -1,6 +1,6 @@
 class ActivityHistoryQuery
   def self.call(entry, clinic)
-    patient_visits = Visit.for_clinic(clinic["id"]).for_patient(entry.patient_id).select(:id)
+    patient_visits = Visit.for_clinic(clinic.id).for_patient(entry.patient_id).select(:id)
     case_events = ActivityEvent.where(case_id: entry.id)
     patient_events = ActivityEvent.where(visit_id: patient_visits)
     delivery_events = ActivityEvent.where.not(message_id: nil).where(kind: %w[sent failed])
@@ -13,7 +13,7 @@ class ActivityHistoryQuery
       )
     end
 
-    messages = Message.conversation(clinic["id"], entry.patient_id)
+    messages = Message.conversation(clinic.id, entry.patient_id)
       .includes(:items).order(created_at: :desc, id: :desc).limit(30)
     message_history = messages.map do |message|
       message.attributes.slice("id", "body", "created_at").merge(
