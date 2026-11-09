@@ -10,9 +10,9 @@ Install Docker with Compose. From the extracted project folder:
 docker compose up --build -d
 ```
 
-Open [Appointment Flow](http://localhost:8174/). First startup builds React, installs Ruby dependencies, creates both databases, and seeds dates relative to setup time. The one-time `setup` container exits successfully; `app` and `db` stay running. Check startup with `docker compose ps -a` and `docker compose logs setup app`.
+Open [Appointment Flow](http://localhost:8174/). First startup builds React, installs Ruby dependencies, creates both databases, and seeds dates relative to setup time. The one-time `setup` container exits successfully; `app`, `worker`, `redis`, and `db` stay running. Check startup with `docker compose ps -a` and `docker compose logs setup app worker`.
 
-Only port 8174 is published, on loopback. PostgreSQL stays on the internal Docker network. Compose contains disposable local passwords. The running app receives only its app credential and the SELECT-only replica credential; provisioning credentials belong to setup and tests.
+Only port 8174 is published, on loopback. PostgreSQL and Redis stay on the internal Docker network. Compose contains disposable local passwords. The running app receives only its app credential and the SELECT-only replica credential; provisioning credentials belong to setup and tests.
 
 Stop with `docker compose down`; data persists in a volume. To intentionally discard all synthetic data and generate fresh dates, run `docker compose down -v`, then start again. Set `PORT` before startup to choose another web port.
 
@@ -29,34 +29,32 @@ Setup creates five appointments per open day, Monday–Saturday, with the previo
 
 ## Automatic work
 
-The runner starts with the app and wakes every five minutes. It refreshes the shared replica cache and reconciles follow-ups even with no browser open. GET requests only read data. The visible board, calendar, case details, and leadership report reload every five minutes.
+A separate Sidekiq worker runs ReminderJob at startup and every five minutes through sidekiq-cron. Redis persists queued jobs and retry records. Failed ticks raise sanitized errors for up to five retries. The recurring schedule continues after retries are exhausted. Successful clinic batches remain committed, and their daily markers prevent resending on retries. It refreshes the shared replica cache and reconciles follow-ups even with no browser open. GET requests only read data. The visible board, calendar, case details, and leadership report reload every five minutes.
 
-**Triggering reminders:** starting the app enables the runner; staff do not press a button. Each clinic gets one send batch per local date at 10 AM, with catch-up before 6 PM after an outage or late startup. The batch reads the source before sending. Appointments booked afterward wait until tomorrow; if they occur before then, staff handle confirmation at booking. Source appointments and send history are the backlog.
+**Triggering reminders:** starting the Compose stack enables the worker; staff do not press a button. Each clinic gets one send batch per local date at 10 AM, with catch-up before 6 PM after an outage or late startup. The batch reads the source before sending. Appointments booked afterward wait until tomorrow; if they occur before then, staff handle confirmation at booking. Source appointments and send history are the backlog.
 
 At day 7, request YES/NO by SMS (email if SMS is unavailable). At day 6, send permitted email only if the initial SMS has no reply. At day 3, send another SMS request only if no reply or confirmation exists (email if SMS is unavailable). At day 1, send a reminder: confirmed visits get the appointment time with no response requested, while unconfirmed visits still receive a confirmation request. A failed initial SMS can immediately fall back to permitted email. English and Spanish templates use the recipient's language; an authorized adult's language applies to a minor. Consent, opt-outs, current appointment revisions, and recipient checks apply to every send.
 
 Failed source reads preserve the old cache. Staff can claim work and record contact attempts during an outage. Confirming or recording a final scheduling outcome requires a successful source read. Schedule changes happen in the existing PMS. The replica's approximate five-minute lag can add to our five-minute refresh interval; an open screen may then wait until its next five-minute reload.
 
-## Native Windows alternative
+## Windows launcher
 
-Install Ruby 3.4 with Bundler, Node.js with npm, and PostgreSQL 17. From the repository root:
+Start Docker Desktop, then run from the repository root:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\start.ps1
 ```
 
-The launcher creates a loopback PostgreSQL cluster on 55439, sets up both databases, builds React, and starts one Rails process on 8174. Set `PG_BIN` if PostgreSQL is outside its default path. The local synthetic cluster uses trust authentication. Set `PG_PORT` or `PORT` before first launch if needed.
+The launcher starts the Docker stack, including Sidekiq and Redis. Set `PORT` to choose a different web port.
 
-For an existing cluster, set the URLs below, then run `bundle install`, `npm ci`, `npm run build`, and `bundle exec ruby bin/setup.rb` from `appointment_app/`.
+For Linux or WSL development outside Docker, install Ruby 3.4, Node.js, PostgreSQL 17, and Redis 7+. From `appointment_app/`, run `bundle install`, `npm ci`, `npm run build`, and `bundle exec ruby bin/setup.rb` with `APP_ADMIN_URL`, `PMS_ADMIN_URL`, `DENTAL_DATABASE_URL`, and `PMS_READER_URL` configured. Then start Rails and the worker in separate terminals:
 
-| Variable | Access |
-| --- | --- |
-| `APP_ADMIN_URL` | Setup only: provision the app database and roles. |
-| `PMS_ADMIN_URL` | Setup only: provision the separate replica database. |
-| `DENTAL_DATABASE_URL` | Runtime: write the app's own database. |
-| `PMS_READER_URL` | Runtime: SELECT-only replica role. |
+```sh
+bundle exec puma -t 1:5 -b tcp://127.0.0.1:8174
+REDIS_URL=redis://127.0.0.1:6379/0 bundle exec sidekiq -c 1
+```
 
-Start with only the two runtime URLs and `RUN_REMINDERS=1`: `bundle exec puma -t 1:5 -b tcp://127.0.0.1:8174`. Neither runtime URL should use the provisioner role. Setup retains existing data.
+Runtime uses only `DENTAL_DATABASE_URL` and `PMS_READER_URL`, plus `REDIS_URL` for the worker. Provisioner credentials belong to setup and tests. The worker runs one job at a time, with its recurring schedule in `config/schedule.yml`. Inspect failures with `docker compose logs worker`.
 
 ## Tests
 
@@ -94,6 +92,7 @@ This creates/replaces only `apex_scale_test` and `apex_scale_source_test`. It se
 | --- | --- |
 | `app/services/pms_replica.rb` | Only runtime connection to the SELECT-only source. |
 | `app/services/pms_snapshot.rb` | Transactional cache import. |
+| `app/jobs/reminder_job.rb`, `config/schedule.yml` | Sidekiq job, retries, and five-minute schedule. |
 | `app/services/reminder_runner.rb` | Automatic refresh, follow-up maintenance, daily batches. |
 | `app/services/reminder_flow.rb` | Reconciles visit revisions and owns the daily batch transaction. |
 | `app/services/reminder_sender.rb` | Applies recipient/schedule decisions and records fake deliveries and contact work. |
@@ -134,7 +133,7 @@ Controller responsibilities: `ApplicationController` shares request transactions
 
 ## Database changes and demo data
 
-First installation still starts with `docker compose up --build -d`, or the native launcher above. `bin/setup.rb` provisions the database accounts, runs the replica migrations and Ruby seed, then runs the app migrations and `db/seeds.rb`. PostgreSQL account creation and SELECT-only grants remain a small setup-only SQL step.
+First installation still starts with `docker compose up --build -d`, or the Windows launcher above. `bin/setup.rb` provisions the database accounts, runs the replica migrations and Ruby seed, then runs the app migrations and `db/seeds.rb`. PostgreSQL account creation and SELECT-only grants remain a small setup-only SQL step.
 
 For later app-table changes, from `appointment_app/` with the app database URL configured:
 
@@ -147,4 +146,4 @@ bundle exec ruby bin/rails db:seed
 
 `db:seed` leaves an already-seeded demo alone. Use **Reset demo** to rebuild example conversations and follow-ups from the current source without changing the source database. The source fixture's writable Rails models are loaded only by setup and tests; runtime still reads it through the SELECT-only login.
 
-This version starts a new migration history. It does not upgrade the earlier SQL-based demo layout. To replace an older Docker demo, use `docker compose down -v`, then start again. This discards the disposable demo data. For native Windows, stop the app and recreate its two disposable databases before running the launcher. Normal restarts after this one-time rebuild retain data and run only pending migrations.
+This version starts a new migration history. It does not upgrade the earlier SQL-based demo layout. To replace an older Docker demo, use `docker compose down -v`, then start again. This discards the disposable demo data. Normal restarts after this one-time rebuild retain data and run only pending migrations.

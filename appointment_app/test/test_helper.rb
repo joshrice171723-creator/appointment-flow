@@ -1,5 +1,4 @@
 ENV["RAILS_ENV"] = "test"
-ENV["RUN_REMINDERS"] = "0"
 require_relative "../config/environment"
 require "minitest/autorun"
 require "rack/test"

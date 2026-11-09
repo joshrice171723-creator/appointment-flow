@@ -1,6 +1,6 @@
 # Appointment Flow architecture
 
-One Rails app serves React and runs the local worker. It reads a separate PostgreSQL replica through one SELECT-only gateway. Its own database holds a source cache and the reminder workflow. There is no source HTTP service or write API.
+Rails serves React, and a separate Sidekiq process runs the reminder worker through a Redis queue. It reads a separate PostgreSQL replica through one SELECT-only gateway. Its own database holds a source cache and the reminder workflow. There is no source HTTP service or write API.
 
 ```mermaid
 flowchart LR
@@ -8,7 +8,7 @@ flowchart LR
     Gateway["PmsReplica · SELECT only"]
     Import["Transactional cache import"]
     Store[("App database · cache and workflow")]
-    Runner["Five-minute worker"]
+    Runner["Sidekiq worker · five-minute job"]
     Policy["Once-daily clinic send batch"]
     Fake["Fake SMS / email adapter"]
     React["React · staff, patient simulator, leadership"]
@@ -29,7 +29,7 @@ The demo assumes messaging permission is granted until revoked. Import creates S
 
 `PmsReplica` reads the complete source in a repeatable-read, read-only transaction with a SELECT-only role and connection/statement timeouts. `PmsSnapshot#refresh` owns the app transaction covering its snapshot lock, cached rows, and freshness timestamp. Errors roll them back together. Missing scheduled appointments are marked `missing` in the app cache only after a successful complete read; they retire from outreach without becoming rescheduled outcomes. Complete reads retain guarantors without appointments.
 
-The worker refreshes the cache every five minutes, independent of browser activity. GET screens do not import, confirm, create cases, or close follow-ups. A failed read leaves the cache and last-success timestamp intact; once five minutes old, it is flagged stale. The replica has its own upstream lag.
+Sidekiq runs ReminderJob at startup and sidekiq-cron enqueues it every five minutes. Failed clinic work is logged and other clinics still run, then the tick raises for retry. Source-read failures preserve cached maintenance and skip sends before raising. The job exposes sanitized failures to Sidekiq, with five retries. Existing database locks and daily markers protect repeated jobs. GET screens do not import, confirm, create cases, or close follow-ups. A failed read leaves the cache and last-success timestamp intact; once five minutes old, it is flagged stale. The replica has its own upstream lag.
 
 The runner maintains follow-ups every five minutes. When a send batch is due, it forces a source read before sending. A clinic runs once per local date, starting at 10 AM, with catch-up before 6 PM. It refreshes the source before evaluating the upcoming reminder window. A clinic lock protects the date recorded with the batch, and a unique visit-and-purpose key prevents duplicate simulated deliveries. If the source is unavailable or stale, the batch remains due. The transport interface separates send policy from the fake adapter.
 
@@ -69,7 +69,7 @@ Before production, replace the stub with Apex's identity provider and enforce cl
 
 ## Local packaging
 
-Docker Compose runs PostgreSQL and Rails. A one-time setup container provisions both databases and roles, then exits. The app does not receive provisioner credentials. Tests use disposable databases. This is local packaging, not production deployment or infrastructure provisioning.
+Docker Compose runs PostgreSQL, Rails, Redis with append-only persistence, and a Sidekiq worker with concurrency one. A one-time setup container provisions both databases and roles, then exits. The app does not receive provisioner credentials. Tests use disposable databases. This is local packaging, not production deployment or infrastructure provisioning.
 
 
 Reminder policy uses fixed English/Spanish templates. Day 7 requests confirmation by SMS; unanswered SMS gets permitted email on day 6. Day 3 repeats SMS only with no reply. Day 1 is an informational reminder for confirmed visits and a YES/NO request for unconfirmed visits. The optional scale profile runs the same importer and batch against disposable databases; it does not expand the interactive seed.

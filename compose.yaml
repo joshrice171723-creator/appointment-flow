@@ -35,7 +35,6 @@ services:
     environment:
       PMS_READER_URL: postgresql://pms_reader:local-reader@db/apex_replica
       DENTAL_DATABASE_URL: postgresql://flow_app:local-app@db/apex_flow
-      RUN_REMINDERS: "1"
     depends_on:
       setup:
         condition: service_completed_successfully
@@ -44,6 +43,31 @@ services:
       interval: 30s
       timeout: 5s
       retries: 5
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  worker:
+    <<: *app
+    command: ["bundle", "exec", "sidekiq", "-c", "1"]
+    restart: unless-stopped
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      PMS_READER_URL: postgresql://pms_reader:local-reader@db/apex_replica
+      DENTAL_DATABASE_URL: postgresql://flow_app:local-app@db/apex_flow
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
 
   test:
     <<: *app
@@ -71,3 +95,4 @@ services:
 
 volumes:
   database:
+  redis:

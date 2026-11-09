@@ -2,6 +2,8 @@ require "bundler/setup"
 require "rails"
 require "active_record/railtie"
 require "action_controller/railtie"
+require "sidekiq"
+require "sidekiq-cron"
 
 module AppointmentFlow
   class Application < Rails::Application
