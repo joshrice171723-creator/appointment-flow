@@ -52,7 +52,7 @@ For front-desk staff, I organized the experience around three places:
 3. Appointments: A date-based view of the schedule, patient replies, confirmation status, and the outcome recorded in the PMS.
 I kept the cards brief so staff can scan the queue quickly. Clicking a card reveals the conversation, appointment details, and activity history needed to act. The goal is to make the next action obvious while keeping its supporting information close by.
 
-Y'all asked for proportion, and that played into where I spent my time. I kept the leadership page simple so someone can check the big picture and move on. More people will use the front desk throughout the day, so I put more detail into helping them see what needs attention and what to do next.
+Y'all asked for proportion. I had more on the leadership page at first, including communication costs and on-time arrival reporting. I cut those and kept the page focused on the big picture. For a take-home, I wanted the person reviewing it to be able to follow the code, and I wanted to be able to explain and defend what I shipped. More people will use the front desk throughout the day, so that felt like the right place to spend more of my time.
 
 ## Other decisions
 
