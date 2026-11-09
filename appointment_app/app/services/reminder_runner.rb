@@ -1,7 +1,8 @@
 class ReminderRunner
-  REFRESH_INTERVAL = 5.minutes
+  class Failure < StandardError; end
 
   def self.tick
+    failed = false
     Database.open do |db|
       flow = ReminderFlow.new(db)
       batches = flow.due_batches.to_h
@@ -10,7 +11,8 @@ class ReminderRunner
         db.transaction { flow.import_snapshot }
       rescue ReminderFlow::Conflict => error
         refreshed = false
-        Rails.logger.warn(error.message)
+        failed = true
+        log_failure(error, context: "PMS refresh")
       end
 
       Clinic.messaging_enabled.each do |clinic|
@@ -24,10 +26,12 @@ class ReminderRunner
             end
           end
         rescue StandardError => error
+          failed = true
           log_failure(error, context: "Reminder work failed for clinic #{id}")
         end
       end
     end
+    raise Failure, "One or more reminder operations failed." if failed
   end
 
   def self.log_failure(error, context:)

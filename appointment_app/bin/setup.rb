@@ -1,4 +1,3 @@
-ENV["RUN_REMINDERS"] = "0"
 require_relative "../config/environment"
 require_relative "setup_replica"
 

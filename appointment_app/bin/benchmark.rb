@@ -9,7 +9,7 @@ source.path = "/apex_scale_source_test"
 reader = URI(ENV.fetch("PMS_READER_URL"))
 reader.path = source.path
 ENV.update("DENTAL_DATABASE_URL" => app.to_s, "PMS_ADMIN_URL" => source.to_s,
-           "PMS_READER_URL" => reader.to_s, "RUN_REMINDERS" => "0", "SEED_AT" => "2026-11-05T10:00:00-06:00")
+           "PMS_READER_URL" => reader.to_s, "SEED_AT" => "2026-11-05T10:00:00-06:00")
 require_relative "../config/environment"
 require "active_support/testing/time_helpers"
 include ActiveSupport::Testing::TimeHelpers
