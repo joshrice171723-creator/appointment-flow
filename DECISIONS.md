@@ -101,8 +101,12 @@ This assignment helped me notice a piece I had been missing. I was checking whet
 
 After some time away from coding, I stepped back in and leaned heavily into AI. Lately, I’ve been focused on building AI systems, making them more capable, and testing how far I could push them. I spent a lot of time on the product & user experience and the results I could see, without spending enough time slowing down and reading the code underneath. This assignment exposed a weakness in my current workflow.
 
-Given that this assessment allowed a full seven days, I used the days after the first working version to review everything with AI and upgrade my evaluation harness and human-readability rubric. I could have submitted a functional version earlier, but taking this time was important to me because I haven't worked on a team since incorporating AI into my workflow.
+Given that this assessment allowed for a full seven days, I decided to use the remaining time to review everything with AI and upgrade my evaluation harness and human-readability rubric. I could have submitted a functional version earlier, but taking this time was important to me because I haven't worked on a team since incorporating AI into my workflow.
 
 Readable code affects how long it takes a teammate to review a change, investigate a problem, or add a feature. I used the time to build a repeatable way to check that the code I hand off is easy to follow and change.
+
+## If I had another week I would
+
+1. I’d use the extra week to make this smaller. Y’all specifically asked for proportion, so I’d go back through the code, screens, and notes and cut what doesn’t need to be there
 
 I also want to thank y'all for this exercise. It helped me identify something worth improving in how I work.
