@@ -27,6 +27,16 @@ This is a disposable assessment with synthetic data. Keep setup and the walkthro
 
 ## Human-readable code is a required outcome
 
+### Required coding and review workflow
+
+- For every implementation, fix, refactor, or code review, use [Writing Ruby and Rails for humans](Ruby-and-Rails-Coding-Guide.md#start) as the primary design guide and the [human code quality rubric](apex-human-code-quality-rubric-2026-11-06.md) to assess the result. These are required project instructions, not optional references.
+- Before coding or reviewing, read the guide's **Start here** workflow and **Find guidance by task** index, then read the relevant decision cards and chapters. For an application-wide refactor, read the complete guide first. Apply relevant principles to frontend code while respecting React conventions.
+- Use existing code to establish behavior, callers, and constraints; do not treat its structure as the preferred design. Prefer familiar Rails conventions and the simplest complete design supported by the guide. Keep custom plumbing only when its purpose and guarantees justify it.
+- Name the concrete comprehension or behavior problem and select the relevant guide sections before choosing a design. Keep rule ownership, inputs, outputs, transaction boundaries, and failure behavior apparent. Do not mechanically copy examples or extract a class for every action.
+- Before handing off a code change, apply the rubric's **Focused review of a change** to the affected paths and their callers. Use formal scoring only for a whole-submission review or a requested score, and meet its evidence requirements before publishing a total. A guide-based review must explain findings through the guide; a rubric verdict does not replace that explanation.
+- Report the guide sections used, the meaningful readability or behavior improvement, checks actually run, and material evidence gaps. Keep source evidence, automated checks, running behavior, and Joshua's acceptance distinct. Do not add scope, change the guide or rubric, or introduce layers merely to improve a score.
+- Scale reading and verification to the task. Documentation-only work needs relevant content and reference checks, not an unrelated application suite. Joshua's explicit instructions and accepted project scope take precedence.
+
 - Do not describe code as clean or readable solely because tests pass, files shrink, SQL disappears, or models/services/serializers exist.
 - Name the concrete comprehension problem before refactoring. Demonstrate the before/after path for an actual behavior; remove superseded code.
 - Keep each business rule with an obvious owner. Response serializers format results; they must not hide recipient or permission decisions. Do not immediately flatten domain records into undocumented hashes for internal workflow use.
