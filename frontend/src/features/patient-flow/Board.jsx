@@ -64,7 +64,7 @@ function WorkCard({ followUp, clinic }) {
           </>
         )}
       </div>
-      {isResolved && showLatestAction && <p className="last-action">{followUp.latest}</p>}
+      {showLatestAction && <p className="last-action">{followUp.latest}</p>}
     </a>
   );
 }

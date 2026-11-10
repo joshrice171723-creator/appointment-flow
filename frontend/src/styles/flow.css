@@ -1469,54 +1469,5 @@ tbody tr:last-child td {
 }
 
 .queue-cards {
-  --queue-card-height: 8.5rem;
-  --queue-card-gap: 8px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: var(--queue-card-height);
-  align-content: start;
-  gap: var(--queue-card-gap);
-  min-block-size: calc(10 * var(--queue-card-height) + 9 * var(--queue-card-gap));
-}
-
-.queue-cards .work-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: center;
-  gap: 3px;
-  padding: 9px 12px;
-  margin: 0;
-}
-
-.queue-cards .card-top,
-.queue-cards .card-reason {
-  margin: 0;
-}
-
-.queue-cards .actions {
-  gap: 4px;
-}
-
-.queue-cards .pill {
-  padding: 2px 5px;
-}
-
-.queue-cards h3,
-.queue-cards .card-reason {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.queue-cards h3 {
-  font-size: 15px;
-}
-
-.queue-cards .card-bottom {
-  padding-top: 3px;
-}
-
-.queue-cards .avatar {
-  width: 17px;
-  height: 17px;
+  min-block-size: calc(10 * (13.5rem + 13px));
 }
