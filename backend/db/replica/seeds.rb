@@ -30,6 +30,10 @@ class ReplicaSeed
     new(now).load
   end
 
+  def self.seed_phoenix_comparison_month(now:)
+    new(now).seed_phoenix_comparison_month
+  end
+
   def self.patient_name(id)
     { first_name: "Demo Patient", last_name: id.to_s }
   end
@@ -93,6 +97,39 @@ class ReplicaSeed
       create_patients(appointments)
       assign_past_outcomes(appointments)
       appointments.each { |appointment| appointment.delete(:outcome_key) }
+      Appointment.insert_all!(appointments)
+    end
+  end
+
+  def seed_phoenix_comparison_month
+    phoenix = Clinic.find_by(id: 5, name: "Phoenix")
+    return unless phoenix
+
+    local_now = @now.in_time_zone("America/Phoenix")
+    first_day = local_now.to_date.beginning_of_month
+    phoenix.with_lock do
+      next if Appointment.where(clinic_id: phoenix.id, start_at: first_day...first_day.next_month).exists?
+
+      patient_id = Patient.maximum(:id).to_i
+      appointment_id = Appointment.maximum(:id).to_i
+      appointments = (first_day...first_day.next_month).reject(&:sunday?).flat_map do |day|
+        HOURS.map do |hour|
+          patient_id += 1
+          appointment_id += 1
+          start_at = Time.utc(day.year, day.month, day.day, hour)
+          { id: appointment_id, patient_id: patient_id, clinic_id: phoenix.id, provider_name: "Dr. Jordan Patel",
+            start_at: start_at, outcome_key: [phoenix.id, day, hour], length_minutes: 30, procedure_note: "Synthetic demo",
+            status: "scheduled", updated_at: start_at - 14.days }
+        end
+      end
+      patients = appointments.map do |appointment|
+        id = appointment.fetch(:patient_id)
+        { id: id, **self.class.patient_name(id), birthdate: Date.new(1990, 1, 1),
+          email: "patient.#{id}@example.test", preferred_language: "en" }
+      end
+      assign_past_outcomes(appointments, local_now: local_now)
+      appointments.each { |appointment| appointment.delete(:outcome_key) }
+      Patient.insert_all!(patients)
       Appointment.insert_all!(appointments)
     end
   end
@@ -191,12 +228,11 @@ class ReplicaSeed
     Patient.find(167).update!(wireless_phone: nil, email: nil)
   end
 
-  def assign_past_outcomes(appointments)
-    wall_now = Time.utc(@now.year, @now.month, @now.day, @now.hour, @now.min, @now.sec)
+  def assign_past_outcomes(appointments, local_now: @now)
+    wall_now = Time.utc(local_now.year, local_now.month, local_now.day, local_now.hour, local_now.min, local_now.sec)
     appointments.group_by { |a| [a[:clinic_id], a[:start_at].strftime('%Y-%m'), a[:start_at] < wall_now] }.each_value do |group|
       group.sort_by { |a| Digest::MD5.hexdigest("attendance-#{a[:outcome_key]}") }.each_with_index do |appointment, index|
         local_start = appointment[:start_at]
-        wall_now = Time.utc(@now.year, @now.month, @now.day, @now.hour, @now.min, @now.sec)
         next if local_start + 35.minutes >= wall_now
 
         rank = group.length == 1 ? 0 : index.fdiv(group.length - 1)

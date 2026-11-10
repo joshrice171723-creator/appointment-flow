@@ -68,6 +68,8 @@ class ReportingTest < Minitest::Test
   def test_month_to_date_shows_elapsed_visits_without_outcomes
     enter("apex")
     baseline = report("2026-11", 1)
+    phoenix_baseline = report("2026-11", 5)
+    assert_operator phoenix_baseline.fetch("completed"), :>, 0
     Database.open do |db|
       db.exec(<<~SQL)
         UPDATE pms.appointments SET status='scheduled' WHERE id=162;
@@ -81,7 +83,9 @@ class ReportingTest < Minitest::Test
     assert_equal baseline.fetch("unknown") + 1, austin.fetch("unknown")
     assert_equal baseline.fetch("total"), austin.fetch("total")
     phoenix = report("2026-11", 5, rows: rows)
-    assert_equal [0, 1, 1], phoenix.values_at("completed", "unknown", "total")
+    assert_equal phoenix_baseline.fetch("completed"), phoenix.fetch("completed")
+    assert_equal phoenix_baseline.fetch("unknown") + 1, phoenix.fetch("unknown")
+    assert_equal phoenix_baseline.fetch("total") + 1, phoenix.fetch("total")
   end
 
   def test_moved_appointment_keeps_replies_in_the_original_clinic_and_month

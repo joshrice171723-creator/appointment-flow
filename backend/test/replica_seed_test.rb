@@ -44,6 +44,13 @@ class ReplicaSeedTest < Minitest::Test
         ReplicaSeed::Clinic.delete_all
         now = Time.iso8601(seed_at)
         ReplicaSeed.load(now: now)
+        existing = ReplicaSeed::Appointment.order(:id).pluck(:id, :status)
+        2.times { ReplicaSeed.seed_phoenix_comparison_month(now: now) }
+        month = now.in_time_zone("America/Phoenix").to_date.beginning_of_month
+        added = ReplicaSeed::Appointment.where.not(id: existing.map(&:first))
+        assert_equal (month...month.next_month).count { |day| !day.sunday? } * 5, added.count, seed_at
+        assert_equal [5], added.distinct.pluck(:clinic_id), seed_at
+        assert_equal existing, ReplicaSeed::Appointment.where.not(id: added.select(:id)).order(:id).pluck(:id, :status), seed_at
         patients = ReplicaSeed::Patient.order(:id).to_a
         assert_equal (1..patients.length).to_a, patients.map(&:id), seed_at
         assert patients.all? { |patient| patient.first_name == "Demo Patient" && patient.last_name == patient.id.to_s }, seed_at
