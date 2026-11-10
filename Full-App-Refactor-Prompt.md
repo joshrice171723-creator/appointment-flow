@@ -1,118 +1,110 @@
-# Combined frontend and backend refactor prompt
+# Refactor for the human reader — both stacks
 
-Copy the following into a new session. This authorizes application refactoring in that session, not in the documentation session that created this file.
+Revision 2 · 2026-11-10. Earlier numerical score systems and unread chapter summaries are superseded. Copy this prompt into a new session:
 
 ```text
-Refactor the entire Appointment Flow application for human-readable code.
+Refactor the Appointment Flow application for a human Rails/React reader.
 Project: C:\Users\joshr\appointment-flow
 
-Read AGENTS.md, Ruby-and-Rails-Coding-Guide.md, and Frontend-Coding-Guide.md
-completely before choosing the design. Read both rubrics:
+First read AGENTS.md and these documents completely:
+- Ruby-and-Rails-Coding-Guide.md
+- Frontend-Coding-Guide.md
 - apex-human-code-quality-rubric-2026-11-06.md
 - Frontend-Code-Quality-Rubric.md
 
-The guides are the design authorities. The rubrics assess the resulting
-code and evidence; do not optimize for a score or change these documents
-to make your work pass. Frontend topic IDs are original guide topics,
-not book chapters. Respect the documented source-access limitations.
+The guides distinguish actual book teaching, official framework guidance,
+project requirements, and editorial application examples. Respect those
+distinctions. Follow the linked passage when a design decision depends on
+it. If unavailable, report that; do not invent advice from a chapter title.
 
-I dislike the current code's readability and design. Read existing code
-to understand behavior, constraints, callers, and dependencies. Do not
-treat it as the preferred design exemplar. Earlier conversation examples
-were untested proposals, not approved implementations to copy.
+I want code written for human readers. Existing code establishes behavior
+and constraints, not the standard for how new code should be written.
+The goal is an understandable application, not a high AI-generated score.
+Do not introduce weights, pass thresholds, mandatory architecture, or
+file-length targets. Do not modify the guides to justify your work.
 
-Goal
-A Rails/React developer should understand a user action from screen and
-state owner through request, server rule, writes, response, and visible
-result. Make inputs, units, outputs, ownership, transactions, and failure
-behavior obvious. Prefer familiar conventions and the smallest complete
-design. Avoid new layers that merely move complexity elsewhere.
+How to decide
+For each structural change, name the concrete reading problem: what must
+someone infer, remember, or trace today? Identify the source-linked principle,
+inspect its caveats, and show how the proposed call site reduces that burden.
+Keep direct code when extraction adds navigation without removing knowledge.
+A principle does not mandate a pattern. Do not impose Ruby patterns on React.
 
 Scope
-Complete one coordinated refactor across controllers, models, services,
-queries, serializers, jobs, frontend screens/components/hooks, request
-handling, CSS, configuration, seeds, fixtures, and tests where needed.
-Review all areas; do not rewrite sound code just to make every file change.
-All at once means finish the migration coherently in reviewable slices,
-not one giant unverified rewrite. Do not stop after an audit or one controller.
+Review and complete one coordinated application refactor across backend,
+frontend, jobs, API contracts, styles, configuration, seeds, fixtures, tests,
+and ordinary project documentation. Change areas that need it; do not rewrite
+sound code merely to touch every file. Work in coherent slices and finish
+the migration. Do not stop after one controller or a written audit.
 
-Backend direction
-- Use normal Rails connection management and Active Record where suitable.
-- Investigate and remove unnecessary Database.open/custom-session plumbing.
-- Preserve necessary SQL, advisory locks, transaction guarantees, and
-  source-reader boundaries. Do not delete safeguards to shorten code.
-- Give business rules obvious owners. Keep domain records meaningful.
-- Extract a service only when it owns behavior or reduces reader effort.
-- Make transaction ownership and durable failure effects visible.
+Backend
+Use familiar Rails conventions and Active Record where appropriate.
+Investigate custom Database.open/session plumbing; remove unnecessary parts
+without losing connection, raw-SQL, locking, or transaction guarantees.
+Keep business rules with obvious owners and input/output meanings apparent.
+Avoid coordinators passed to children that delegate back to the coordinator.
+Make transaction ownership and failure outcomes easy to see.
 
-Frontend direction
-- Follow React conventions, not Ruby object patterns translated into JSX.
-- Give draft, selection, request, and server state explicit owners.
-- Derive display values; use effects for external synchronization with cleanup.
-- Prevent obsolete reads or mutations from changing the wrong resource UI.
-- Keep transport separate from navigation, draft reset, and recovery policy.
-- Preserve drafts after rejection; distinguish rejected, accepted, and
-  uncertain writes. Do not blindly retry consequential mutations.
-- Preserve keyboard access, labels, focus, useful feedback, zoom, and
-  reduced motion. Use native controls and coherent CSS layout.
-- Keep server rules authoritative and displayed totals traceable to records.
-- Measure before memoization, caches, concurrency, or dependency additions.
+Frontend
+Use the source-linked React and JavaScript guidance. Make draft, selection,
+request-status, and server-record ownership clear. Keep server decisions
+authoritative. Preserve resource identity through navigation, pending reads,
+saves, and background refreshes. Keep recovery visible and retain drafts
+appropriately. Use meaningful HTML, keyboard interaction, focus, labels,
+and functional copy. Measure before adding caches or memoization.
 
-Preserve accepted scope
-Keep the synthetic assessment experience and the two databases with a
-SELECT-only external PMS boundary. Preserve recipient/permission decisions,
-cadence, retries, duplicate protection, timezone meaning, reporting, and
-concurrency guarantees. Do not add reviewer passwords or production gates.
-Desktop targets are 1366x768 and 1920x1080; dedicated mobile/tablet layouts
-are excluded. Use functional copy; no decorative marketing content.
-Do not add features, migrate frameworks, adopt TypeScript/Next.js, or add
-a state library merely because a book discusses them.
+Project requirements to preserve
+- Two databases and the SELECT-only external PMS boundary.
+- Synthetic examiner experience; no new login gates or typed confirmations.
+- Accepted recipient, permission, reminder, retry, deduplication, timezone,
+  reporting, source/cache, and concurrency behavior.
+- Desktop 1366x768 and 1920x1080, zoom, keyboard, and reduced motion.
+  Dedicated mobile/tablet work is excluded.
+- Totals and displayed data traceable to records or explicit assumptions.
+- No unrequested features, decorative marketing copy, framework migration,
+  TypeScript conversion, or dependencies merely to satisfy a pattern.
 
-Important staff-action contract
-Check access before triggering source-refresh side effects. Recheck
-mutable business state at the write boundary. Preserve a successful source
-import when a later action is rejected. Preserve the distinction between
-returned conflicts that allow reconciliation to commit and raised errors
-that roll back the action. The UI must reflect those actual outcomes.
-Do not present a failed refresh after a successful save as a rolled-back save.
+Important failure contract
+Check access before source-refresh side effects; validate mutable state at
+the write boundary. A successful source refresh survives a later rejected
+staff action. Returned conflicts can preserve reconciliation; raised errors
+roll back the action transaction. Verify this contract before restructuring
+and preserve it unless I explicitly change it.
+The UI must distinguish rejected save, accepted save followed by failed
+refresh, and uncertain outcome after a lost response. Canceling a request
+does not undo a server write.
 
 Execution
-1. Verify checkout, remote/default branch, local commits, and dirty files.
-   Follow AGENTS.md synchronization rules while preserving unrelated work.
-   Do not publish unrelated local commits. Use isolation when needed.
-2. Map the app and trace workspace entry, appointment browsing, staff
-   follow-up, patient reply, reminder execution, and reporting.
-3. State a concise design map, concrete comprehension problems, guide
-   sections, and compatibility constraints. Proceed without waiting for
-   routine approval; ask only for genuinely missing decisions/blockers.
-4. Establish focused regression checks before changing risky boundaries.
-   Preserve meaningful existing concurrency, retry, and integration tests.
-5. Implement coherent slices, migrate every affected caller, and remove
-   superseded paths. Temporary migration adapters must be removed before
-   completion unless a concrete compatibility need is explained.
-6. Run focused checks during work. For this cross-cutting refactor, finish
-   the relevant full backend/frontend suites, frontend build, setup/seed
-   checks, real API browser flows, and supported desktop/keyboard checks.
-   Include stale-response races, rejected saves, draft retention, uncertain
-   writes, and accepted-save/failed-refresh behavior where applicable.
-7. Review frontend with its guide/rubric and backend with its guide/rubric.
-   Use focused review by default. If publishing numerical scores, complete
-   each rubric's mandatory evidence first. Never invent missing scores,
-   average away a failure, or alter scope to chase points.
-8. Follow repository commit/push instructions for task-owned work only.
-   Preserve unrelated changes and report any publication limit precisely.
+1. Verify checkout, remote/default branch, dirty files, and pre-existing
+   local commits. Follow synchronization rules and preserve unrelated work.
+   Do not publish unrelated local commits with this task.
+2. Map the architecture; trace workspace entry, appointment browsing, staff
+   follow-up, patient replies, reminders, and reporting end to end.
+3. Present a concise design map and specific reading problems with source
+   references. Then proceed without repeated routine approval. Ask only for
+   genuine missing decisions or blockers.
+4. Establish focused behavior checks before risky changes. Preserve useful
+   tests and add coverage for demonstrated gaps.
+5. Refactor in working slices; migrate callers and remove superseded code.
+   Explain any compatibility adapter that must remain.
+6. Run focused checks during work. Finish relevant complete backend/frontend
+   suites, build, setup/seed checks, real API browser flows, both supported
+   desktop sizes, and keyboard/failure/recovery checks.
+7. Apply both source-linked review checklists and trace shared contracts.
+   Findings need a concrete consequence; stylistic preference is not a defect.
+   Report missing evidence instead of inventing scores or acceptance.
+8. Follow task-owned commit/push rules. Report what was committed, published,
+   or blocked without including unrelated work.
 
-Finish the whole agreed refactor unless a genuine blocker requires input.
-Resolve failures automatically where possible, then rerun relevant checks.
-Do not claim human acceptance from tests or another agent's assessment.
+Complete the whole agreed refactor unless genuinely blocked. Earlier
+assistant controller/service samples were untested proposals, not approved
+or book-derived implementations to copy.
 
-Final handoff
-- Major comprehension problems removed, with representative before/after
-  traces across frontend and backend.
-- New state/rule owners and transaction/failure boundaries.
-- Decisions retained, reasons, and any necessary compatibility exceptions.
-- Exact checks, revision, results, and important unverified paths.
-- Separate source, build, stubbed tests, real integration, browser,
-  accessibility, packaged artifact, and human acceptance evidence.
-- Commit/publication status and how to run and review the application.
+Handoff
+Show representative before/after reading paths, state/rule owners,
+transaction/recovery boundaries, retained decisions and reasons, exact
+checks/results, limitations, and revision/publication status. Separate
+source, syntax/build, stubbed tests, real integration, browser/assistive
+checks, packaged artifacts, and Joshua's acceptance. Passing tests alone
+does not prove readability.
 ```
