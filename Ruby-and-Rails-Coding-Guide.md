@@ -1,6 +1,6 @@
 # Writing Ruby and Rails for humans
 
-Rebuilt 2026-11-10. This source-linked edition replaces the earlier all-chapter synthesis. Only the passages identified below support book attributions; original examples and project applications are labeled separately.
+Revised 2026-11-10 using the supplied editions. This guide uses the books for design and readability and the Rails 8.1 documentation for framework behavior. Each entry identifies its source and separates it from the project application. Examples are original.
 
 <a id="start"></a>
 ## Start here
@@ -17,11 +17,11 @@ This guide uses readable chapters and excerpts selected for their relevance to t
 
 | Book | Reader ratings | Text used |
 | --- | --- | --- |
-| *99 Bottles of OOP*, second edition, Sandi Metz, Katrina Owen and TJ Stankus | [4.55/5 from 676 ratings on the second-edition listing](https://www.goodreads.com/book/show/54500642-99-bottles-of-oop). Goodreads aggregates this work across editions. | [Author's Ruby sample v2.2.0](https://sandimetz.com/99bottles-sample-ruby). Chapter 1 in full, §§2.1–2.3 and selected material from chapters 8 and 9. Also consulted §§2.9–2.10, 3.6 and 3.7.3 in the supplied JavaScript v2.0.0 PDF (297 PDF pages, 2020). |
-| *Practical Object-Oriented Design*, Sandi Metz | [4.50/5 from 68 paperback ratings and 4.58/5 from 88 Kindle ratings for the second edition](https://www.goodreads.com/work/editions/19059453-practical-object-oriented-design-in-ruby). | [Second-edition publisher sample, chapter 3 in full](https://www.informit.com/content/images/9780134456478/samplepages/9780134456478_Sample.pdf#page=24), printed pp. 37–59. Also consulted passages from chapters 4 and 9 in the supplied first edition, *Practical Object-Oriented Design in Ruby* (272 PDF pages, second printing, April 2013). |
-| *Eloquent Ruby*, first edition, Russ Olsen | [4.35/5 from 1,305 ratings on the first-edition listing](https://www.goodreads.com/en/book/show/9364729-eloquent-ruby). Goodreads aggregates the work across editions. | [Publisher sample, chapters 6 and 8 in full](https://www.informit.com/content/images/9780321584106/samplepages/0321584104.pdf), printed pp. 65–71 and 85–96. Also consulted passages from chapters 10 and 18 in the supplied first-edition PDF (442 PDF pages, first printing, February 2011). |
+| *99 Bottles of OOP*, second edition, Sandi Metz, Katrina Owen and TJ Stankus | [4.55/5 from 676 ratings on the second-edition listing](https://www.goodreads.com/book/show/54500642-99-bottles-of-oop). Goodreads aggregates this work across editions. | [Author's Ruby sample v2.2.0](https://sandimetz.com/99bottles-sample-ruby). Chapter 1 in full, §§2.1–2.3 and selected material from chapters 8 and 9. Supplied JavaScript v2.0.0 PDF (297 PDF pages, 2020), §§2.9–2.10, 3.6, 3.7.3, 4.4, 5.1.4, 6.2 and 6.6. |
+| *Practical Object-Oriented Design*, Sandi Metz | [4.50/5 from 68 paperback ratings and 4.58/5 from 88 Kindle ratings for the second edition](https://www.goodreads.com/work/editions/19059453-practical-object-oriented-design-in-ruby). | [Second-edition publisher sample, chapter 3 in full](https://www.informit.com/content/images/9780134456478/samplepages/9780134456478_Sample.pdf#page=24), printed pp. 37–59. Supplied first edition, *Practical Object-Oriented Design in Ruby* (272 PDF pages, second printing, April 2013), selected passages from chapters 2, 4, 8 and 9. |
+| *Eloquent Ruby*, first edition, Russ Olsen | [4.35/5 from 1,305 ratings on the first-edition listing](https://www.goodreads.com/en/book/show/9364729-eloquent-ruby). Goodreads aggregates the work across editions. | [Publisher sample, chapters 6 and 8 in full](https://www.informit.com/content/images/9780321584106/samplepages/0321584104.pdf), printed pp. 65–71 and 85–96. Supplied first edition (442 PDF pages, first printing, February 2011), selected passages from chapters 2, 3, 10 and 18. |
 
-These selections replace the earlier all-chapter coverage. The public second-edition *Eloquent Ruby* extracts cover different topics. The first edition provides the passages used here. The Hartl tutorial pages available in this session exposed the navigation and purchase page, so Rails behavior below is sourced to the Rails 8.1 documentation. *Design Patterns in Ruby* is omitted from this guide. The available book excerpts above directly address the decisions we need to make. The openly available first edition of *Programming Ruby* targets an older Ruby and adds little to those decisions.
+The supplied books predate this project's Rails 8.1 release. Their examples explain why a design choice helps a reader. Use current Ruby and Rails syntax for the implementation. When an example depends on request parameters, a database relation, a callback or a lock, check the corresponding Rails documentation and the version in `appointment_app/Gemfile.lock`. Treat the JavaScript edition of *99 Bottles* as a source for the design reasoning and use the Ruby sample or original Ruby examples for syntax.
 
 **Reading labels.** *Book* paraphrases the cited passage. *Framework* describes documented Rails behavior. *Apply here* is the project interpretation. Code blocks are original examples, with Rails fragments identified where they assume app classes or fixtures. References to supplied PDFs identify both printed and viewer page numbers. The coverage table lists the portions consulted for the guide.
 
@@ -32,11 +32,14 @@ These selections replace the earlier all-chapter coverage. The public second-edi
 | --- | --- |
 | Understand why a branch exists | [B1 Show the cases](#b1), [B2 Delay speculative abstraction](#b2) |
 | Choose a name, input or value shape | [B6 Name the inputs](#b6), [B8 Distinguish labels and text](#b8), [B9 Name the shared concept](#b9) |
+| Choose a guard, a default or a collection operation | [B13 Make conditions easy to scan](#b13), [B14 Use the operation that states the result](#b14), [B15 Give omitted arguments a meaning](#b15) |
 | Decide where a collaborator or integration belongs | [B4 Make the dependency small](#b4), [B5 Isolate a changing interface](#b5), [B7 Depend on a useful behavior](#b7), [B12 Ask for the outcome](#b12) |
+| Decide where a rule belongs or whether to add a class | [B16 Give domain facts an owner](#b16), [B17 Limit what a caller knows](#b17), [B18 Choose a relationship](#b18) |
 | Read a Rails action from route to result | [R1 Keep the request legible](#r1), [R2 Validate request shape and record scope](#r2), [B10 Keep each method at one level](#b10) |
 | Evaluate a block wrapper or around callback | [B11 Name the guarantee](#b11), [R3 Show what commits](#state-changes) |
-| Tell what survives a failure or retry | [R3 Show what commits](#state-changes), [R4 Keep external effects separate](#r4) |
-| Check a refactor or assess a test | [B3 Change structure under a check](#b3), [R5 Test at the boundary](#behavior-tests) |
+| Tell what survives a failure, retry or competing write | [R3 Show what commits](#state-changes), [R4 Keep external effects separate](#r4), [R6 Recheck under the relevant lock](#r6) |
+| Check a refactor or assess a test | [B3 Change structure under a check](#b3), [B19 Verify the role played by a test double](#b19), [R5 Test at the boundary](#behavior-tests) |
+| Apply these ideas to an end-to-end change | [Worked review of a staff action](#worked-review) |
 | Review the resulting change | [Ruby/Rails rubric](apex-human-code-quality-rubric-2026-11-06.md#focused-review) |
 
 <a id="b1"></a>
@@ -208,6 +211,129 @@ delivery.deliver(recipient: recipient, message: message)
 
 **Check.** Change a recipient rule in your head. Which code would need to change, and would a caller still understand why it receives no recipient?
 
+<a id="b13"></a>
+## B13. Make conditions easy to scan
+
+**Book.** Olsen uses Ruby's modifier form for a single action under a simple condition. He also points out that zero is true in a Ruby condition. *Eloquent Ruby*, first edition, chapter 2, printed pp. 19–20 and 23 (PDF pp. 47–48 and 51).
+
+**Apply here.** Use a short guard when a reader can understand the exit in one pass. Keep a block when a branch has several meaningful steps. Name a compound predicate only when its name explains a domain concept. Check a value with the operation that matches its meaning. An appointment count of zero is different from a missing value.
+
+Original Ruby fragments for two independent cases.
+
+```ruby
+return :not_due if appointment.starts_at > reminder_cutoff
+```
+
+```ruby
+if pending_count.zero?
+  "No follow-ups due"
+else
+  "#{pending_count} follow-ups due"
+end
+```
+
+**Check.** Read the normal path and each early exit. For a time condition, include the exact threshold in the check. For an input, account for missing values and valid zeroes separately.
+
+<a id="b14"></a>
+## B14. Use a collection operation that states the result
+
+**Book.** Olsen replaces a manual search and index counter with `find_index` and uses `map` for a transformation. His sorting example distinguishes returning a new collection from changing a shared one. *Eloquent Ruby*, first edition, chapter 3, printed pp. 34–37 (PDF pp. 62–65).
+
+**Apply here.** On a loaded Ruby collection, use the operation that tells the reader whether you search, transform, group or change it. On an Active Record relation, keep database filtering and ordering in the query when that expresses the same contract. Ruby enumeration may load rows the caller never needed. Use `each` when the purpose is performing work for every element. Check mutation and failure behavior against the actual method contract. A bang has different meanings on different APIs. [Rails 8.1 Query Interface, Filtering Records and Ordering Records](https://guides.rubyonrails.org/v8.1/active_record_querying.html#filtering-records)
+
+Original fragments. The first operates on an already loaded array. The second expresses a database query on an illustrative association.
+
+```ruby
+ordered_appointments = appointments.sort_by(&:starts_at)
+appointment_ids = ordered_appointments.map(&:id)
+```
+
+```ruby
+scheduled_appointments = clinic.appointments.where(status: "scheduled").order(:starts_at)
+```
+
+**Check.** Explain where filtering and sorting run, which records are loaded, and whether callers rely on the original collection order. Preserve a required tie-breaker when changing a report's sort.
+
+<a id="b15"></a>
+## B15. Give an omitted argument a meaning
+
+**Book.** The authors use an explicit default to keep an existing call working during a refactor. Once both callers pass the number, they remove that temporary default. *99 Bottles of OOP*, second edition, supplied JavaScript v2.0.0, §4.4, printed pp. 83–86 (PDF pp. 97–100).
+
+**Apply here.** An optional argument should communicate a valid, stable choice. Require clinic scope for a scoped operation. Pass the observation time when the caller needs multiple decisions to share the same instant. Treat a default added during a migration as temporary when the final call sites can all supply the input.
+
+Original Ruby fragments. The first requires scope. The second is an illustrative display preference with an intentional default.
+
+```ruby
+def scheduled_for(clinic:)
+  clinic.appointments.where(status: "scheduled")
+end
+```
+
+```ruby
+def clinic_label(clinic, include_code: false)
+  return clinic.name unless include_code
+
+  "#{clinic.name} (#{clinic.code})"
+end
+```
+
+**Check.** Compare omission, an explicit value and `nil` when it can reach the boundary. Ruby keyword defaults apply to omitted arguments. Inspect how the caller would read the choice after a migration.
+
+<a id="b16"></a>
+## B16. Give domain facts an owner before formatting them
+
+**Book.** A string shortcut produces the expected display for a new case while leaving its underlying quantity and container behavior wrong. The authors implement those domain concepts directly so other callers receive correct answers. *99 Bottles of OOP*, second edition, supplied JavaScript v2.0.0, §6.6, printed pp. 175–176 (PDF pp. 189–190).
+
+**Apply here.** An overdue follow-up label should describe an overdue decision already made by the rule owner. A serializer formats the decision for its audience. If a report and an action depend on the same fact, a change in its definition should have an identifiable place to go. Use an explicit domain name when the rule and a convenient formatted label differ.
+
+Original Ruby fragments for a list of open follow-ups. The presentation step consumes an already evaluated fact.
+
+```ruby
+overdue = follow_up.overdue_at?(now)
+```
+
+```ruby
+payload = { id: follow_up.id, overdue: overdue, label: overdue ? "Overdue" : "Open" }
+```
+
+**Check.** Locate the decision and its consumers. Verify a boundary case against the rule and verify that the response expresses the same outcome.
+
+<a id="b17"></a>
+## B17. Limit the representation a caller needs to know
+
+**Book.** Metz shows how a method can give a changing value one place to be defined. She also warns that delegation can hide the visible chain of calls while leaving its coupling intact. *Practical Object-Oriented Design in Ruby*, first edition, chapter 2, printed pp. 24–25 (PDF pp. 49–50), and chapter 4, printed p. 82 (PDF p. 107). The *99 Bottles* authors show a related dependency when several callers interpret the same raw number. *99 Bottles of OOP*, second edition, supplied JavaScript v2.0.0, §5.1.4, printed p. 116 (PDF p. 130).
+
+**Apply here.** A formatter can read an ordinary model attribute directly. A decision about whom to contact should consume a meaningful result from the rule owner. Look for callers that extract fields from several nested objects and independently rebuild the same rule. Move the decision when that removes knowledge from those callers. A new method that forwards a chain unchanged may only relocate the problem.
+
+**Check.** Imagine changing how contact permission is stored. Identify which objects need to know the new shape and why. Follow dependencies rather than counting dots. A chain of query scopes can still be clear when each operation works on the same relation.
+
+<a id="b18"></a>
+## B18. Choose a relationship that fits the change
+
+**Book.** Metz weighs specialization, shared roles and assembled parts against their different costs. Composition can make individual parts easy to change while making their combined behavior harder to follow. *Practical Object-Oriented Design in Ruby*, first edition, chapter 8, “Choosing Relationships,” printed pp. 188–190 (PDF pp. 213–215).
+
+**Book.** The *99 Bottles* example removes temporary forwarding methods after the extracted object takes over. Repeated conditionals still exist at that point and are treated as a separate decision. *99 Bottles of OOP*, second edition, supplied JavaScript v2.0.0, §6.2, printed pp. 146–148 (PDF pp. 160–162).
+
+**Apply here.** Keep a small branch with its rule when the cases are local and easy to explain. Consider a collaborator when an independently changing decision has a clear result. Consider a role when multiple implementations already need to satisfy the same contract. Keep construction where the reader can see which concrete collaborators run. A new outcome should require changes to the business cases it actually affects.
+
+| What you see | What to compare at the call site |
+| --- | --- |
+| One clear branch with a few known outcomes | Keep the direct case unless the change reveals a repeated decision. |
+| The same variant check repeated across several decisions | Compare a single selection point with keeping the decision explicit in each caller. Look for a contract all variants can honor. |
+| A workflow made from independently changing parts | Name the result each collaborator supplies and keep their execution order visible. |
+| A helper that forwards to the original coordinator | Trace the actual owner. If the helper adds no contract or behavior, remove the extra hop. |
+
+**Check.** Trace one ordinary case and the variation that motivated the change. Name which calls disappear and where a developer would make the next similar change.
+
+<a id="b19"></a>
+## B19. Check that a test double plays the same role
+
+**Book.** Metz shows a passing test whose double and caller still use a method the real collaborator has replaced. She applies a shared role check to the real object and the double. *Practical Object-Oriented Design in Ruby*, first edition, chapter 9, “Using Role Tests to Validate Doubles,” printed pp. 224–226 (PDF pp. 249–251).
+
+**Apply here.** A fake PMS reader can prove how an importer responds to a supplied row. The actual reader determines key names, date and time representations and how a missing row is reported. When a refactor touches that boundary, exercise the relevant expectation against both. A method-name assertion alone is too weak when correctness depends on the returned shape or failure behavior.
+
+**Check.** Pick a plausible contract change, such as a missing source record returning `nil` where a fake returns an empty hash. Identify the test that would catch the mismatch. Use the smallest check that establishes the claim, and label evidence from fake and real collaborators separately.
+
 <a id="r1"></a>
 ## R1. Make the Rails entry point legible
 
@@ -240,7 +366,7 @@ end
 <a id="state-changes"></a>
 ## R3. Show what commits together
 
-**Framework.** An Active Record transaction applies to a database connection. An exception escaping the transaction block normally causes rollback and propagates; rescuing it inside the block can allow a commit. `ActiveRecord::Rollback` is handled differently. Nested transactions normally join the parent, while a savepoint still depends on the outer transaction's commit. [Rails 8.1 Active Record Transactions, “Exception handling and rolling back” and “Nested transactions”](https://api.rubyonrails.org/v8.1/classes/ActiveRecord/Transactions/ClassMethods.html)
+**Framework.** An Active Record transaction applies to a database connection. An exception escaping the transaction block normally causes rollback and propagates. Rescuing it inside the block can allow a commit. `ActiveRecord::Rollback` is handled differently. Nested transactions normally join the parent, while a savepoint still depends on the outer transaction's commit. [Rails 8.1 Active Record Transactions, “Exception handling and rolling back” and “Nested transactions”](https://api.rubyonrails.org/v8.1/classes/ActiveRecord/Transactions/ClassMethods.html)
 
 **Apply here.** Keep the transaction boundary visible where it owns the related writes. A rejected action returned as an ordinary result can allow prior writes in the block to commit. Replacing that return with an exception can change what persists. Preserve the deliberate difference in Appointment Flow between a source import that survives later rejection and work that must roll back together.
 
@@ -273,6 +399,46 @@ end
 **Apply here.** Use a focused rule check for a pure decision and a request or database check for authorization, persistence or rollback. A browser check is useful for a user-visible result. A fixture with a meaningful name helps the reader predict the outcome before reading the assertions.
 
 **Check.** Match each claim to evidence. A request result can prove the response for that test. A state assertion can prove its corresponding writes. A visual walkthrough can prove what was observed in that run. A developer's ability to trace the code is a separate assessment.
+
+<a id="r6"></a>
+## R6. Recheck mutable facts under the relevant lock
+
+**Framework.** Active Record's `with_lock` runs the block in a transaction and reloads the record under a row lock before yielding. The lock protects the rows it covers. The enclosing transaction still governs when the write commits. [Rails 8.1 Pessimistic Locking, `lock!` and `with_lock`](https://api.rubyonrails.org/v8.1/classes/ActiveRecord/Locking/Pessimistic.html)
+
+**Apply here.** Check request scope before side effects. Recheck state that can change between that lookup and the write under the existing concurrency protocol. A row lock on a follow-up does not protect a separately scoped import, job, or delivery. Identify the operation that owns each lock and the order in which it acquires them. Keep source refresh outside the action transaction where the existing contract requires it to survive action failure.
+
+Original Rails fragment for one record on the application connection. The illustrative event belongs to the same completion operation.
+
+```ruby
+task.with_lock do
+  if task.completed_at
+    :already_completed
+  else
+    task.update!(completed_at: now)
+    task.events.create!(kind: "completed", occurred_at: now)
+    :completed
+  end
+end
+```
+
+**Check.** Arrange two attempts against the same initially eligible record. Verify the second evaluates the updated state and that the operation records only the intended effect. Verify rollback of both writes if the event fails. For locks covering several records or processes, use a check that exercises that actual scope.
+
+<a id="worked-review"></a>
+## Worked review of a staff action
+
+Use a staff action that requires current source data as the trace. The table describes the project contract to verify against the branch under review. It is an application of the guide, rather than a claim about the books or an implementation to copy.
+
+| Step | What the reader should be able to explain | Where to look |
+| --- | --- | --- |
+| Scope | Which clinic and case can this request act on? What happens before an out-of-scope request exits? | [R2](#r2) |
+| Refresh | Which action requires fresh source data? What is the response if the required refresh fails? | [B1](#b1), [B11](#b11) |
+| Commit | Which successful refresh survives a later rejected action? Which action writes must succeed together? | [R3](#r3), [R6](#r6) |
+| Decide | Which owner knows the rule for a stale or closed case? Can the caller request its decision without reconstructing it? | [B12](#b12), [B16](#b16) |
+| Respond | Which result tells staff that the action succeeded or requires a fresh view? Does the response reflect the actual persisted state? | [B10](#b10), [R5](#r5) |
+
+For an out-of-scope request, check that it produces no refresh or action writes. For a successful refresh followed by a rejected action, check that the refresh persists. Distinguish a conflict returned as a value, which may allow reconciliation to commit, from a failure raised out of the transaction. Verify the record states and the response together. If the UI is part of the change, check how it handles each outcome with the [frontend guide](Frontend-Coding-Guide.md#start).
+
+Use the trace to decide whether an extraction helps. If an action currently sends a flag to a helper and the reader has to inspect that helper to learn when the refresh commits, expose the boundary in the workflow. If a block only acquires and releases a resource, name the resource guarantee and keep the block. Compare what the reader must know in each design and preserve the same observable behavior.
 
 <a id="handoff"></a>
 ## Handoff
