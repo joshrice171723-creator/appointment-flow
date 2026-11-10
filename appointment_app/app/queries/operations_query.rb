@@ -1,7 +1,7 @@
 class OperationsQuery
   COUNTS = %w[total completed canceled rescheduled unknown messaged replied patient_confirmed].freeze
   FOLLOW_UP_COUNTS = %w[
-    missing_birthdate missing_phone guardian_visits contact no_response delivery
+    missing_birthdate missing_phone invalid_phone guardian_visits contact no_response delivery
     patient ambiguous_reply other resolved total decline_replies affirmative_review
     yes_call_replies yes_call_with_follow_up
   ].freeze
@@ -12,6 +12,7 @@ class OperationsQuery
 
   def initialize(now)
     @now = now
+    @contact_policy = ContactPolicy.new(now)
     @rows = {}
     @clinics = Clinic.includes(:setting, :reporting_zone).index_by(&:id)
   end
@@ -34,7 +35,12 @@ class OperationsQuery
       if appointment.patient
         counts = row.fetch("follow_up")
         counts["missing_birthdate"] += 1 if appointment.patient.birthdate.nil?
-        counts["missing_phone"] += 1 if appointment.patient.wireless_phone.blank?
+        phone = appointment.patient.wireless_phone
+        if phone.blank?
+          counts["missing_phone"] += 1
+        elsif !@contact_policy.phone(phone)
+          counts["invalid_phone"] += 1
+        end
       end
       count_outreach(row, outreach) if outreach
     end

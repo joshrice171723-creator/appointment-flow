@@ -36,14 +36,18 @@ class ReportingTest < Minitest::Test
 
   def test_operations_separates_missing_details_guardian_sends_and_reply_work
     travel_to(Time.iso8601("2026-11-30T12:00:00-06:00"))
+    enter("apex")
+    baseline = report("2026-11", 1).fetch("follow_up")
     Database.open do |db|
       db.exec("UPDATE pms.patients SET birthdate=NULL, wireless_phone=NULL WHERE id=104")
+      db.exec("UPDATE pms.patients SET wireless_phone='number disconnected' WHERE id=102")
     end
-    enter("apex")
 
     counts = report("2026-11", 1).fetch("follow_up")
     assert_operator counts.fetch("missing_birthdate"), :>, 0
     assert_operator counts.fetch("missing_phone"), :>, 0
+    assert_equal baseline.fetch("missing_phone"), counts.fetch("missing_phone")
+    assert_equal baseline.fetch("invalid_phone") + 1, counts.fetch("invalid_phone")
     assert_operator counts.fetch("guardian_visits"), :>, 0
     assert_equal 1, counts.fetch("yes_call_replies")
     assert_equal 1, counts.fetch("yes_call_with_follow_up")

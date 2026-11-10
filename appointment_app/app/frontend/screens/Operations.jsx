@@ -7,6 +7,7 @@ const followUpGroups = [
   ['Contact records and recipients', [
     ['missing_birthdate', 'Visits with no birthdate on file'],
     ['missing_phone', 'Visits with no phone number on file'],
+    ['invalid_phone', 'Visits with an invalid phone number on file'],
     ['guardian_visits', 'Visits with a reminder sent to an authorized adult'],
   ]],
   ['Patient replies', [
@@ -214,7 +215,7 @@ export default function Operations() {
       {month && (
         <section className="panel">
           <h2>Contact and follow-up · {monthName(month)}</h2>
-          <p>Counts use the appointment month and cover recorded visits. Missing details and front-desk issues are counted separately. A visit can have more than one issue.</p>
+          <p>Counts use the appointment month and cover recorded visits. A missing or invalid phone number can still allow email or contact through an authorized adult. A visit can have more than one issue.</p>
           <div className="table-wrap" role="region" aria-label="Contact and follow-up counts" tabIndex={0}>
             <table>
               <thead>
