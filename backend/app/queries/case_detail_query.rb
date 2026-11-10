@@ -42,7 +42,7 @@ class CaseDetailQuery
   def issues
     return [] unless @entry
 
-    FollowUpIssue.where(case_id: @entry.id).includes(:resolution_event, visit: [:appointment, :clinic_setting])
+    FollowUpIssue.where(case_id: @entry.id).includes(:resolution_event, :reply_event, visit: [:appointment, :clinic_setting])
       .order(Arel.sql("resolved_at NULLS FIRST"), :id).map do |issue|
       if @patient
         FollowUpIssueSerializer.new(issue, visible: true).as_json.merge(

@@ -72,8 +72,8 @@ class PatientWorkspaceHistory
   end
 
   def follow_up(filter)
-    issues = FollowUpIssue.where(case_id: @cases.select(:id), visit_id: scoped_visits.select(:id))
-      .includes(:resolution_event, visit: [:appointment, :clinic_setting])
+    issues = FollowUpIssue.where(case_id: @cases.select(:id)).for_visits(scoped_visits.ids)
+      .includes(:resolution_event, :reply_event, visit: [:appointment, :clinic_setting])
     issues = issues.open if filter == "open"
     issues = issues.where.not(resolved_at: nil) if filter == "resolved"
     paginate(issues, "issue").map do |issue|

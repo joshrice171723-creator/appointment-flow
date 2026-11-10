@@ -113,6 +113,13 @@ class AssessmentHistory
              when "rescheduled" then "Called the patient and arranged a new appointment time."
              when "canceled" then "Called the patient and confirmed the cancellation."
              end
+      if issue.reply_event_id
+        result = RecordFollowUp.new(outcome: "clarified", version: follow_up.reload.version,
+          issue_id: issue.id, note: note, appointment_ids: [visit.appointment_id])
+          .record_prepared(follow_up: follow_up, staff: staff, now: at)
+        raise ReminderFlow::Conflict, result.fetch(:error) if result.key?(:error)
+        issue = follow_up.issues.open.find_by!(visit_id: visit.id, code: "patient", reply_event_id: nil)
+      end
       record_action(follow_up, staff, at, outcome, issue_id: issue.id, note: note)
     end
   end

@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_10_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_10_000004) do
   create_schema "desk"
   create_schema "pms"
 
@@ -94,16 +94,20 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_10_000002) do
   end
 
   create_table "desk.issues", force: :cascade do |t|
+    t.jsonb "candidate_visit_ids", default: [], null: false
     t.bigint "case_id", null: false
+    t.jsonb "clarified_visit_ids", default: [], null: false
     t.text "code", null: false
     t.timestamptz "created_at", null: false
     t.text "reason", null: false
     t.text "reason_code"
+    t.bigint "reply_event_id"
     t.bigint "resolution_event_id"
     t.timestamptz "resolved_at"
     t.bigint "visit_id", null: false
     t.index ["case_id"], name: "issue_open", where: "(resolved_at IS NULL)"
-    t.index ["visit_id", "code"], name: "index_issues_on_visit_id_and_code", unique: true
+    t.index ["reply_event_id"], name: "index_issues_on_reply_event_id", unique: true
+    t.index ["visit_id", "code"], name: "visit_issue_without_reply", unique: true, where: "(reply_event_id IS NULL)"
   end
 
   create_table "desk.message_items", primary_key: ["visit_id", "purpose"], force: :cascade do |t|
@@ -193,6 +197,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_10_000002) do
   add_foreign_key "desk.events", "desk.messages"
   add_foreign_key "desk.events", "desk.visits"
   add_foreign_key "desk.issues", "desk.cases"
+  add_foreign_key "desk.issues", "desk.events", column: "reply_event_id"
   add_foreign_key "desk.issues", "desk.events", column: "resolution_event_id"
   add_foreign_key "desk.issues", "desk.visits"
   add_foreign_key "desk.message_items", "desk.messages"

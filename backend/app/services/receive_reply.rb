@@ -72,7 +72,7 @@ class ReceiveReply
     end
 
     candidate_ids = reply_candidate_ids(visit, receipt)
-    candidates = current_candidates(visit.clinic_id, candidate_ids)
+    candidates = current_candidates(visit.clinic_id, candidate_ids).select { |candidate| candidate.patient_id == visit.patient_id }
     if candidates.empty?
       return save_late_reply(visit, text, candidate_ids: candidate_ids, receipt: receipt, request_key: request_key)
     end
@@ -108,13 +108,10 @@ class ReceiveReply
   end
 
   def request_matching_review(candidates, text, receipt:, request_key:)
-    record_reply("ambiguous_reply", text, receipt: receipt, request_key: request_key)
-    case_ids = candidates.map do |candidate|
-      @follow_ups.issue(candidate, "ambiguous_reply", "Match this reply to the right appointment.", reopen: true)
-    end.uniq
-    case_ids.each do |case_id|
-      ActivityEvent.record(actor: "Reply review", kind: "ambiguous_reply", body: text, at: @now, case_id: case_id)
-    end
+    reply_id = record_reply("ambiguous_reply", text, receipt: receipt, request_key: request_key)
+    case_id = @follow_ups.issue(candidates.first, "ambiguous_reply", "Clarify which appointments this reply concerns.",
+      reply_event_id: reply_id, candidate_visit_ids: candidates.map(&:id))
+    ActivityEvent.find(reply_id).update!(case_id: case_id)
     REPLY_RESULTS.fetch("ambiguous_reply")
   end
 
@@ -132,8 +129,10 @@ class ReceiveReply
   end
 
   def request_patient_review(visit, text, receipt:, request_key:)
-    case_id = @follow_ups.issue(visit, "patient", "Review patient reply: #{text}", reopen: true)
-    record_reply("reply", text, case_id: case_id, visit_id: visit.id, receipt: receipt, request_key: request_key)
+    reply_id = record_reply("reply", text, visit_id: visit.id, receipt: receipt, request_key: request_key)
+    case_id = @follow_ups.issue(visit, "patient", "Clarify this patient reply.",
+      reply_event_id: reply_id, candidate_visit_ids: [visit.id])
+    ActivityEvent.find(reply_id).update!(case_id: case_id)
     REPLY_RESULTS.fetch("reply")
   end
 

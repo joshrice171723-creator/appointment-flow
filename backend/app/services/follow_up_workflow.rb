@@ -40,7 +40,7 @@ class FollowUpWorkflow
   end
 
   def close_visit_follow_ups(visit, reason, codes: nil, event_id: nil, actor: "Appointment Flow", kind: "follow_up_resolved")
-    issues = FollowUpIssue.open.where(visit_id: visit.id)
+    issues = FollowUpIssue.open.where(visit_id: visit.id, reply_event_id: nil)
     issues = issues.where(code: codes) if codes
     issues_by_case = issues.to_a.group_by(&:case_id)
     return if issues_by_case.empty?
@@ -65,10 +65,14 @@ class FollowUpWorkflow
     ContactPolicy.new(now).verification_conflict?(visit)
   end
 
-  def issue(visit, code, reason, reopen: false, reason_code: nil)
+  def issue(visit, code, reason, reopen: false, reason_code: nil, reply_event_id: nil, candidate_visit_ids: [])
     # Sending and staff actions use the same lock to avoid duplicate cases.
     Database.lock_clinic(visit.clinic_id)
-    existing_issue = FollowUpIssue.find_by(visit_id: visit.id, code: code)
+    existing_issue = if reply_event_id
+      FollowUpIssue.find_by(reply_event_id: reply_event_id)
+    else
+      FollowUpIssue.find_by(visit_id: visit.id, code: code, reply_event_id: nil)
+    end
     if %w[contact no_response].include?(code) && existing_issue
       reopen = existing_issue.resolved_at.present? || existing_issue.reason != reason ||
         existing_issue.reason_code != reason_code&.to_s
@@ -103,7 +107,8 @@ class FollowUpWorkflow
       record_issue_transition(existing_issue, transition, previous_resolution: previous_resolution) if transition
     else
       issue = FollowUpIssue.create!(
-        case_id: follow_up.id, visit_id: visit.id, code: code, reason: reason, reason_code: reason_code, created_at: now
+        case_id: follow_up.id, visit_id: visit.id, code: code, reason: reason, reason_code: reason_code, created_at: now,
+        reply_event_id: reply_event_id, candidate_visit_ids: candidate_visit_ids
       )
       record_issue_transition(issue, "issue_opened")
     end

@@ -85,20 +85,26 @@ export function HistoryFilters({ title, id, options, value, change }) {
 
 export function ActivityList({ rows, timezone, showAppointment, showMessage, messageId, legacy = false }) {
   return (
-    <ol className="timeline">
+    <ol className="timeline workspace-activity-list">
       {rows.map((entry) => {
         const kind = entry.kind === 'attempted' ? 'Contact attempt' : entry.kind.replaceAll('_', ' ');
         const receipt = entry.entry_type === 'receipt';
         return (
-          <li key={entry.entry_type + '-' + entry.id}>
+          <li key={entry.entry_type + '-' + entry.id} data-kind={entry.kind}>
             <details open={(legacy || (receipt && entry.id === messageId)) || undefined}>
               <summary>
-                <strong>{entry.actor || 'Appointment Flow'} · {kind}</strong>{' '}
+                <span className="activity-event">
+                  <span className="activity-caption"><strong>{kind}</strong><span>{entry.actor || 'Appointment Flow'}</span></span>
+                  <span className="activity-body">{entry.body || 'Unavailable in recorded history'}{entry.entry_type === 'verification' && entry.verified_value ? ' · ' + entry.verified_value : ''}</span>
+                </span>
                 <time dateTime={entry.created_at}>{formatInstant(entry.created_at, timezone)}</time>
               </summary>
-              <p className="patient-workspace-message">{entry.body || 'Unavailable in recorded history'}</p>
+              <div className="activity-expanded">
+              <dl className="patient-workspace-evidence">
+                <dt>Recorded by</dt><dd>{entry.actor || 'Appointment Flow'}</dd>
+                <dt>Recorded at</dt><dd>{formatInstant(entry.created_at, timezone)} · {timezone}</dd>
               {(receipt || entry.message_id) && (
-                <dl className="patient-workspace-evidence">
+                <>
                   <dt>Message</dt>
                   <dd>{!receipt && showMessage ? (
                     <button type="button" onClick={() => showMessage(entry.message_id)}>Open message #{entry.message_id}</button>
@@ -108,20 +114,24 @@ export function ActivityList({ rows, timezone, showAppointment, showMessage, mes
                   <dt>Recipient recorded</dt>
                   <dd>{entry.recipient_name || (entry.recipient_id ? '#' + entry.recipient_id : 'Unavailable in recorded history')}</dd>
                   {entry.purposes && <><dt>Purpose</dt><dd>{entry.purposes}</dd></>}
-                </dl>
+                </>
               )}
               {entry.entry_type === 'verification' && (
-                <dl className="patient-workspace-evidence">
+                <>
                   <dt>PMS value at verification</dt><dd>{entry.pms_value || 'No value on file'}</dd>
                   <dt>Verified value</dt><dd>{entry.verified_value || 'Unavailable in recorded history'}</dd>
                   {entry.retired_at && <><dt>Superseded</dt><dd>{formatInstant(entry.retired_at, timezone)}</dd></>}
-                </dl>
+                </>
               )}
+              </dl>
               {entry.kind === 'ambiguous_reply' && <p>Reply could not be matched to one appointment.</p>}
+              <div className="activity-links">
               {entry.issue_id && <small>Follow-up item #{entry.issue_id}</small>}
               {showAppointment && entry.appointment_ids?.map((id) => (
                 <button key={id} type="button" onClick={() => showAppointment(id)}>Appointment #{id}</button>
               ))}
+              </div>
+              </div>
             </details>
           </li>
         );
@@ -134,12 +144,16 @@ export function ActivityList({ rows, timezone, showAppointment, showMessage, mes
 export function PatientActivity({ personId, refreshKey, history, timezone, showAppointment, messageId, showMessage, clearMessage }) {
   const [filter, setFilter] = useState('all');
   return (
-    <section className="panel">
+    <section className="panel workspace-activity">
+      <div className="section-heading">
+      <div>
       <h2 id="activity" tabIndex={-1}>Activity log</h2>
       <p className="hint">Messages, replies, staff actions, and verifications.</p>
+      </div>
       {messageId ? <button type="button" onClick={clearMessage}>Show all activity</button> : (
         personId && <HistoryFilters title="Show" id="patient-activity-filter" options={activityFilters} value={filter} change={setFilter} />
       )}
+      </div>
       <HistoryResults personId={personId} section="activity" filter={messageId ? 'all' : filter} messageId={messageId} refreshKey={refreshKey} initialRows={history}>
         {(rows) => <ActivityList rows={rows} timezone={timezone} showAppointment={showAppointment} showMessage={showMessage} messageId={messageId} legacy={!personId} />}
       </HistoryResults>

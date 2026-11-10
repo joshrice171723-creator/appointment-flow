@@ -33,7 +33,7 @@ class PatientAppointmentsQuery
     appointments = @appointments.where(id: ids).index_by(&:id)
     visits = @visits.where(appointment_id: ids).with_context.includes(:events).order(id: :desc).to_a
     revisions = visits.group_by(&:appointment_id)
-    issues = FollowUpIssue.open.where(visit_id: visits.map(&:id)).order(:id).group_by(&:visit_id)
+    issues = FollowUpIssue.group_by_visit(FollowUpIssue.open.for_visits(visits.map(&:id)).order(:id))
     pending = @visits.where(id: visits.map(&:id)).with_pending_pms_change.pluck(:id).to_set
 
     ids.filter_map do |id|

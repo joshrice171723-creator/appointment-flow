@@ -22,7 +22,7 @@ class BoardCaseSerializer
       "name" => patient_available ? @entry.patient.display_name : "Patient mapping needs review",
       "reason" => reason,
       "latest" => patient_available ? @latest : nil,
-      "visits" => patient_available ? open_issues.map(&:visit_id).uniq.length : nil,
+      "visits" => patient_available ? open_issues.flat_map(&:affected_visit_ids).uniq.length : nil,
       "first_visit" => patient_available ? open_issues.map { |issue| issue.visit.start_at }.min : nil,
       "reminders_blocked" => issue_codes.include?("contact"),
       "reply_review" => issue_codes.intersect?(%w[patient ambiguous_reply]),

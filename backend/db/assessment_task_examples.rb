@@ -235,6 +235,10 @@ class AssessmentTaskExamples
       raise ReminderFlow::Conflict, "Assessment example did not handle #{example.code} work for patient #{first.patient_id}."
     end
 
+    FollowUpIssue.open.where(visit_id: visits.map(&:id), code: "patient", reply_event_id: nil).each do |item|
+      index = appointments.index { |appointment| appointment.id == item.visit.appointment_id }
+      record_issue_action(item, staff, self.class.appointment_outcome(example.scenario, index), at: hold_at + 31.minutes)
+    end
     finish_history(appointments, final_statuses, setting)
   end
 
@@ -280,7 +284,13 @@ class AssessmentTaskExamples
            when "rescheduled" then "Recorded the new scheduling outcome after speaking with the patient."
            else "Confirmed the appointment in person at the front desk."
            end
-    actions << { outcome: outcome, issue_id: issue.id, note: note }
+    if issue.reply_event_id
+      candidate_ids = Visit.where(id: issue.candidate_visit_ids).pluck(:appointment_id)
+      actions << { outcome: outcome == "attempted" ? "unclear" : "clarified", issue_id: issue.id,
+        note: note, appointment_ids: candidate_ids }
+    else
+      actions << { outcome: outcome, issue_id: issue.id, note: note }
+    end
     actions.each do |action|
       result = RecordFollowUp.new(version: follow_up.reload.version, **action)
         .record_prepared(follow_up: follow_up, staff: staff, now: at)

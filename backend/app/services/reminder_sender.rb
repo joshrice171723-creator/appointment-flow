@@ -17,11 +17,11 @@ class ReminderSender
   def call(visits:, clinic_id:, send_reminders:)
     visit_ids = visits.map(&:id)
     pending_change_ids = Visit.current.where(id: visit_ids).with_pending_pms_change.pluck(:id).to_set
-    issues = FollowUpIssue.where(visit_id: visit_ids).to_a
+    issues = FollowUpIssue.for_visits(visit_ids).to_a
     # A handled reply still suppresses another confirmation request.
-    responded_visit_ids = issues.select { |issue| %w[patient ambiguous_reply].include?(issue.code) }.map(&:visit_id).to_set
+    responded_visit_ids = issues.select { |issue| %w[patient ambiguous_reply].include?(issue.code) }.flat_map(&:affected_visit_ids).to_set
     responded_visit_ids.merge(ActivityEvent.where(visit_id: visit_ids, kind: "opt_out").pluck(:visit_id))
-    open_issues_by_visit = issues.select { |issue| issue.resolved_at.nil? }.group_by(&:visit_id)
+    open_issues_by_visit = FollowUpIssue.group_by_visit(issues.select { |issue| issue.resolved_at.nil? })
     opt_outs = OptOut.where(clinic_id: clinic_id).pluck(:destination).to_set
     attempts_by_visit = if send_reminders
       MessageItem.where(visit_id: visit_ids).includes(:message).group_by(&:visit_id)

@@ -58,7 +58,7 @@ class DeskController < ApplicationController
   def work
     entry, staff = scoped_case
     action = RecordFollowUp.new(
-      outcome: params[:outcome], version: params[:version], issue_id: params[:issue], note: params[:note]
+      outcome: params[:outcome], version: params[:version], issue_id: params[:issue], note: params[:note], appointment_ids: params[:appointment_ids]
     )
     result = action.call(follow_up: entry, staff_id: staff.id)
     render json: result, status: result[:error] ? :conflict : :ok
