@@ -1,6 +1,6 @@
 # Assessment-only patients and replay. The runtime PMS reader remains SELECT-only.
 class AssessmentPatientDetails
-  FIRST_ID = 9_500_000
+  SOURCE_NOTES = ["Assessment details: missing birthdate", "Assessment details: changed phone"].freeze
 
   def self.seed_replica(now:, clinics:)
     ReplicaSeed::Record.transaction do
@@ -8,15 +8,17 @@ class AssessmentPatientDetails
         clinic_id = clinic.fetch("id")
         day = now.in_time_zone(clinic.fetch("timezone")).to_date + 2
         day += 1 if day.sunday?
-        [0, 1].each do |offset|
-          id = FIRST_ID + clinic_id * 100 + offset
-          next if ReplicaSeed::Patient.exists?(id)
+        SOURCE_NOTES.each_with_index do |note, offset|
+          next if ReplicaSeed::Appointment.exists?(clinic_id: clinic_id, procedure_note: note)
+
+          id = ReplicaSeed::Patient.maximum(:id).to_i + 1
 
           ReplicaSeed::Patient.create!(id: id, **ReplicaSeed.patient_name(id),
             birthdate: (Date.new(1988, 1, 1) if offset == 1),
             wireless_phone: source_phone(id), preferred_language: "en")
           start_at = Time.utc(day.year, day.month, day.day, 14 + offset)
-          ReplicaSeed::Appointment.create!(id: id, patient_id: id, clinic_id: clinic_id,
+          ReplicaSeed::Appointment.create!(id: ReplicaSeed::Appointment.maximum(:id).to_i + 1,
+            patient_id: id, clinic_id: clinic_id, procedure_note: note,
             start_at: start_at, length_minutes: 30, status: "scheduled",
             provider_name: "Dr. Jordan Patel", updated_at: start_at - 7.days)
         end
@@ -39,9 +41,8 @@ class AssessmentPatientDetails
       staff = StaffMember.where(clinic_id: setting.clinic_id).order(:id).first
       next unless staff
 
-      birthdate_id = FIRST_ID + setting.clinic_id * 100
-      birthdate_appointment = unseeded_appointment(birthdate_id, setting)
-      conflict_appointment = unseeded_appointment(birthdate_id + 1, setting)
+      birthdate_appointment = unseeded_appointment(SOURCE_NOTES.first, setting)
+      conflict_appointment = unseeded_appointment(SOURCE_NOTES.last, setting)
       verify_birthdate(birthdate_appointment, staff, setting) if birthdate_appointment
       replay_phone_conflict(conflict_appointment, staff, setting) if conflict_appointment
     end
@@ -49,10 +50,10 @@ class AssessmentPatientDetails
 
   private
 
-  def unseeded_appointment(id, setting)
-    return if PatientDetailVerification.exists?(patient_id: id)
+  def unseeded_appointment(note, setting)
+    appointment = Appointment.scheduled.for_clinic(setting.clinic_id).find_by(procedure_note: note)
+    return if appointment && PatientDetailVerification.exists?(patient_id: appointment.patient_id)
 
-    appointment = Appointment.scheduled.for_clinic(setting.clinic_id).find_by(id: id)
     appointment if appointment && Visit.clinic_wall_time_to_utc(appointment.start_at, setting.timezone) > @now
   end
 

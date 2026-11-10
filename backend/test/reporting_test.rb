@@ -70,9 +70,9 @@ class ReportingTest < Minitest::Test
     baseline = report("2026-11", 1)
     Database.open do |db|
       db.exec(<<~SQL)
-        UPDATE pms.appointments SET status='scheduled' WHERE id=101148;
-        UPDATE pms.appointments SET start_at='2026-11-05 08:55',status='scheduled' WHERE id=105001;
-        UPDATE pms.appointments SET start_at='2026-11-05 09:05',status='scheduled' WHERE id=105002;
+        UPDATE pms.appointments SET status='scheduled' WHERE id=162;
+        UPDATE pms.appointments SET start_at='2026-11-05 08:55',status='scheduled' WHERE id=261;
+        UPDATE pms.appointments SET start_at='2026-11-05 09:05',status='scheduled' WHERE id=262;
       SQL
     end
     rows = operations_rows
@@ -104,7 +104,7 @@ class ReportingTest < Minitest::Test
     Database.open do |db|
       db.exec(<<~SQL)
         UPDATE desk.clinic_settings SET timezone='Invalid/Chicago' WHERE clinic_id=1;
-        UPDATE pms.appointments SET status='scheduled' WHERE id=101148;
+        UPDATE pms.appointments SET status='scheduled' WHERE id=162;
       SQL
     end
     austin = report("2026-11", 1)
@@ -118,7 +118,7 @@ class ReportingTest < Minitest::Test
         DELETE FROM desk.people WHERE patient_id=102 AND clinic_id=1;
         INSERT INTO desk.clinic_settings(clinic_id,timezone,sender) VALUES(5,'America/Phoenix','+16025550100');
         INSERT INTO desk.staff(id,clinic_id,name) VALUES(51,5,'Second clinic staff');
-        UPDATE pms.appointments SET patient_id=102,start_at='2026-11-06 12:00',status='scheduled' WHERE id=105001;
+        UPDATE pms.appointments SET patient_id=102,start_at='2026-11-06 12:00',status='scheduled' WHERE id=261;
       SQL
     end
     Database.open { |db| db.transaction { ReconcileAppointments.new(now: Time.current).for_clinic(5) } }
@@ -126,14 +126,14 @@ class ReportingTest < Minitest::Test
     get "/api/appointments?clinic=1&date=2026-11-06"
     visits = json.fetch("visits")
     assert_equal "Demo Patient 102", visits.find { |visit| visit["appointment_id"] == 102 }.fetch("name")
-    refute visits.any? { |visit| visit["appointment_id"] == 105001 }
+    refute visits.any? { |visit| visit["appointment_id"] == 261 }
     get "/api/appointments?clinic=5&date=2026-11-06"
     assert_equal 409, last_response.status
 
     enter("desk", clinic: 5, staff: 51)
     get "/api/appointments?clinic=5&date=2026-11-06"
     visits = json.fetch("visits")
-    visit = visits.find { |item| item["appointment_id"] == 105001 }
+    visit = visits.find { |item| item["appointment_id"] == 261 }
     assert_equal "Demo Patient 102", visit.fetch("name")
     assert_equal "No automated contact permission.", visit.fetch("hold")
     assert_nil visit.fetch("follow_up")
@@ -195,8 +195,8 @@ class ReportingTest < Minitest::Test
         flow = ReminderFlow.new
         ReconcileAppointments.new(now: flow.now).for_clinic(1)
         visits = flow.load_visits(1).index_by(&:appointment_id)
-        first = visits.fetch(101166)
-        second = visits.fetch(101176)
+        first = visits.fetch(171)
+        second = visits.fetch(177)
         case_id = flow.follow_ups.issue(first, "no_response", "Call about the first appointment.")
         flow.follow_ups.issue(second, "no_response", "Call about the second appointment.")
         email_receipt = <<~SQL
@@ -226,7 +226,7 @@ class ReportingTest < Minitest::Test
     get path
     saved = json
     open_issues = saved.fetch("issues").select { |issue| issue["resolved_at"].nil? }
-    assert_equal [[101176, "no_response"]], open_issues.map { |issue| issue.values_at("appointment_id", "code") }
+    assert_equal [[177, "no_response"]], open_issues.map { |issue| issue.values_at("appointment_id", "code") }
     assert_equal ["progress", 11], saved.fetch("case").values_at("state", "owner_id")
   end
 

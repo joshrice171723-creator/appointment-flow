@@ -57,8 +57,8 @@ class WorkflowFixture
   def seed_messages
     examples = {
       102 => %w[SMS Email], 103 => ["Email"], 106 => ["SMS"], 107 => ["SMS"],
-      110 => ["SMS"], 123 => ["SMS"], 101161 => ["SMS"],
-      101162 => ["Email"], 101167 => ["Email"]
+      110 => ["SMS"], 123 => ["SMS"], 22 => ["SMS"],
+      23 => ["Email"], 26 => ["Email"]
     }
     permissions = ContactPermission.includes(:authorized_guarantor).index_by(&:patient_id)
     contacts = {}
@@ -221,8 +221,8 @@ class WorkflowFixture
   end
 
   def seed_incoming_reviews
-    {102 => ["SMS", "NO"], 101162 => ["Email", "Maybe? Which visit is this for?"],
-     101167 => ["Email", "Yes, but call me."]}.each do |appointment_id, (channel, body)|
+    {102 => ["SMS", "NO"], 23 => ["Email", "Maybe? Which visit is this for?"],
+     26 => ["Email", "Yes, but call me."]}.each do |appointment_id, (channel, body)|
       visit = Visit.current.find_by(appointment_id: appointment_id)
       next unless visit && visit.starts_at_utc > @now
 

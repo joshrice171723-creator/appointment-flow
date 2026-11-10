@@ -56,7 +56,7 @@ class ReplicaSeedTest < Minitest::Test
         assert appointments.group_by(&:patient_id).values.all? { |visits| visits.length <= 6 }, seed_at
         local_now = now.in_time_zone("America/Chicago")
         wall_now = Time.utc(local_now.year, local_now.month, local_now.day, local_now.hour, local_now.min)
-        upcoming_ids = [102, 103, 104, 106, 107, 110, 123, 101161, 101167, 101168]
+        upcoming_ids = [102, 103, 104, 106, 107, 110, 123, 22, 26, 27]
         assert_equal 10, appointments.count { |a| upcoming_ids.include?(a.id) && a.status == "scheduled" && a.start_at > wall_now }, seed_at
         assert_equal "complete", ReplicaSeed::Appointment.find(109).status, seed_at
         assert ReplicaSeed::Patient.where(id: [161, 167, 168]).all? { |p| p.birthdate > local_now.to_date.years_ago(18) }, seed_at

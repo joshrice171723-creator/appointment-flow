@@ -13,7 +13,8 @@ class SeedTest < Minitest::Test
     source_before = PmsReplica.read
     # These October bookings cover email backup, confirmation, no reply, and staff outcomes.
     appointments_by_id = source_before.fetch("appointments").index_by { |row| row.fetch("id") }
-    appointments = [101042, 101043, 101045, 101046, 101047, 101050].map { |id| appointments_by_id.fetch(id) }
+    appointments = [49, 50, 52, 53, 54, 57, 59].map { |id| appointments_by_id.fetch(id) }
+    appointments[-1] = appointments.last.merge("status" => "complete")
     patient_ids = appointments.map { |row| row.fetch("patient_id") }
     patients = source_before.fetch("patients").select { |row| patient_ids.include?(row.fetch("id")) }
     replay_source = source_before.merge("patients" => patients, "appointments" => appointments)
@@ -109,9 +110,9 @@ class SeedTest < Minitest::Test
     Database.open do |db|
       db.transaction do
         assert_equal [
-          [102, "NO"],
-          [101162, "Maybe? Which visit is this for?"],
-          [101167, "Yes, but call me."]
+          [23, "Maybe? Which visit is this for?"],
+          [26, "Yes, but call me."],
+          [102, "NO"]
         ], db.rows(<<~SQL).map { |row| row.values_at("appointment_id", "body") }
           SELECT v.appointment_id,e.body FROM desk.cases k
           JOIN desk.issues i ON i.case_id=k.id AND i.code='patient' AND i.resolved_at IS NULL

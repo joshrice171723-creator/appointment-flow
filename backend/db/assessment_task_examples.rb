@@ -21,9 +21,11 @@ class AssessmentTaskExamples
   REPLIES = {
     opt_out: "STOP", decline: "NO", call_me: "Yes, but please call me.", ambiguous: "YES"
   }.freeze
-  FIRST_ID = 9_200_000
-  HISTORICAL_ID_OFFSET = 100_000
-  Example = Data.define(:scenario, :code, :id, :cohort)
+  Example = Data.define(:scenario, :code, :cohort) do
+    def source_note
+      "Assessment task: #{scenario} (#{cohort})"
+    end
+  end
 
   class FailedDelivery
     def deliver(...)
@@ -31,17 +33,13 @@ class AssessmentTaskExamples
     end
   end
 
-  def self.examples(clinic_id)
-    tasks = SCENARIOS.each_with_index.flat_map do |(scenario, code), index|
-      id = FIRST_ID + clinic_id * 1_000 + index * 10
-      history_id = id + HISTORICAL_ID_OFFSET
-      rows = [Example.new(scenario, code, id, :open),
-              Example.new(scenario, code, history_id, :launch_month)]
-      rows << Example.new(scenario, code, history_id + 5, :next_month) if NOVEMBER_FOLLOW_UPS.include?(scenario)
+  def self.examples
+    tasks = SCENARIOS.flat_map do |scenario, code|
+      rows = [Example.new(scenario, code, :open), Example.new(scenario, code, :launch_month)]
+      rows << Example.new(scenario, code, :next_month) if NOVEMBER_FOLLOW_UPS.include?(scenario)
       rows
     end
-    guardian_id = FIRST_ID + clinic_id * 1_000 + HISTORICAL_ID_OFFSET + 900
-    tasks + [Example.new(:authorized_guardian, nil, guardian_id, :launch_month)]
+    tasks + [Example.new(:authorized_guardian, nil, :launch_month)]
   end
 
   def self.seed_replica(now:, clinics:, launch:)
@@ -49,8 +47,9 @@ class AssessmentTaskExamples
       clinics.each do |clinic|
         clinic_id = clinic.fetch("id")
         local_now = now.in_time_zone(clinic.fetch("timezone"))
-        examples(clinic_id).each do |example|
-          next if ReplicaSeed::Patient.exists?(example.id)
+        existing_notes = ReplicaSeed::Appointment.where(clinic_id: clinic_id).pluck(:procedure_note).to_set
+        examples.each do |example|
+          next if existing_notes.include?(example.source_note)
 
           start = appointment_time(example, local_now, launch)
           next unless start
@@ -100,14 +99,14 @@ class AssessmentTaskExamples
   end
 
   def self.create_source_example(example, clinic_id, start)
-    id = example.id
     historical = example.cohort != :open
-    guardian_id = id + 2 if %i[guardian authorized_guardian].include?(example.scenario)
-    if guardian_id
+    if %i[guardian authorized_guardian].include?(example.scenario)
+      guardian_id = ReplicaSeed::Patient.maximum(:id).to_i + 1
       ReplicaSeed::Patient.create!(id: guardian_id, **ReplicaSeed.patient_name(guardian_id),
         birthdate: Date.new(1980, 1, 1), wireless_phone: phone(guardian_id), preferred_language: "en")
     end
 
+    id = ReplicaSeed::Patient.maximum(:id).to_i + 1
     fields = {
       id: id, **ReplicaSeed.patient_name(id),
       birthdate: guardian_id ? start.to_date.years_ago(12) : Date.new(1988, 1, 1),
@@ -117,9 +116,11 @@ class AssessmentTaskExamples
     ReplicaSeed::Patient.create!(fields)
 
     starts = example.scenario == :ambiguous ? [start - 1.hour, start] : [start]
+    first_appointment_id = ReplicaSeed::Appointment.maximum(:id).to_i + 1
     starts.each_with_index do |at, index|
       status = historical ? PMS_OUTCOMES.fetch(appointment_outcome(example.scenario, index)) : "scheduled"
-      ReplicaSeed::Appointment.create!(id: id + index, patient_id: id, clinic_id: clinic_id,
+      ReplicaSeed::Appointment.create!(id: first_appointment_id + index, patient_id: id, clinic_id: clinic_id,
+        procedure_note: example.source_note,
         start_at: at, length_minutes: 30, status: status, provider_name: "Dr. Jordan Patel",
         updated_at: historical ? at + 1.hour : at - 7.days)
     end
@@ -144,8 +145,7 @@ class AssessmentTaskExamples
   end
 
   def self.phone(id)
-    exchange = id >= FIRST_ID + HISTORICAL_ID_OFFSET ? 557 : 556
-    format("(737) %d-%04d", exchange, id % 10_000)
+    format("(737) 556-%04d", id % 10_000)
   end
 
   def initialize(now:)
@@ -157,16 +157,17 @@ class AssessmentTaskExamples
       staff = StaffMember.where(clinic_id: setting.clinic_id).order(:id).first
       next unless staff
 
-      examples = self.class.examples(setting.clinic_id)
-      example_ids = examples.map(&:id)
-      tracked_ids = Visit.for_clinic(setting.clinic_id).where(patient_id: example_ids).distinct.pluck(:patient_id).to_set
-      appointments = Appointment.for_clinic(setting.clinic_id).where(patient_id: example_ids)
-        .chronological.group_by(&:patient_id)
+      examples = self.class.examples
+      appointments = Appointment.for_clinic(setting.clinic_id).where(procedure_note: examples.map(&:source_note))
+        .chronological.group_by(&:procedure_note)
+      patient_ids = appointments.values.map { |visits| visits.first.patient_id }
+      tracked_ids = Visit.for_clinic(setting.clinic_id).where(patient_id: patient_ids).distinct.pluck(:patient_id).to_set
 
       examples.each do |example|
-        next if tracked_ids.include?(example.id) || !appointments.key?(example.id)
+        records = appointments[example.source_note]
+        next if records.blank? || tracked_ids.include?(records.first.patient_id)
 
-        replay_example(example, appointments.fetch(example.id), setting, staff)
+        replay_example(example, records, setting, staff)
       end
     end
   end
@@ -217,7 +218,7 @@ class AssessmentTaskExamples
     end
 
     issues = FollowUpIssue.open.where(visit_id: visits.map(&:id), code: example.code).order(:id).to_a
-    raise ReminderFlow::Conflict, "Assessment example did not create #{example.code} work for patient #{example.id}." if issues.empty?
+    raise ReminderFlow::Conflict, "Assessment example did not create #{example.code} work for patient #{first.patient_id}." if issues.empty?
     unless historical
       if %i[decline call_me].include?(example.scenario)
         record_issue_action(issues.first, staff, "attempted", at: send_at + 10.minutes)
@@ -231,7 +232,7 @@ class AssessmentTaskExamples
       record_issue_action(issue, staff, outcome, at: hold_at + 30.minutes)
     end
     if FollowUpIssue.open.exists?(id: issues.map(&:id))
-      raise ReminderFlow::Conflict, "Assessment example did not handle #{example.code} work for patient #{example.id}."
+      raise ReminderFlow::Conflict, "Assessment example did not handle #{example.code} work for patient #{first.patient_id}."
     end
 
     finish_history(appointments, final_statuses, setting)
