@@ -6,8 +6,7 @@ class ReminderSender
   NO_RESPONSE_LEAD_TIME = 48.hours
   RECEIPT_TOKEN_BYTES = 16
 
-  def initialize(db:, transport:, now:, contact_policy:, message_templates:, follow_ups:)
-    @db = db
+  def initialize(transport:, now:, contact_policy:, message_templates:, follow_ups:)
     @transport = transport
     @now = now
     @contact_policy = contact_policy
@@ -15,8 +14,9 @@ class ReminderSender
     @follow_ups = follow_ups
   end
 
-  def call(visits:, clinic_id:, pending_change_ids:, send_reminders:)
+  def call(visits:, clinic_id:, send_reminders:)
     visit_ids = visits.map(&:id)
+    pending_change_ids = Visit.current.where(id: visit_ids).with_pending_pms_change.pluck(:id).to_set
     issues = FollowUpIssue.where(visit_id: visit_ids).to_a
     # A handled reply still suppresses another confirmation request.
     responded_visit_ids = issues.select { |issue| %w[patient ambiguous_reply].include?(issue.code) }.map(&:visit_id).to_set
@@ -42,7 +42,7 @@ class ReminderSender
     contact = @contact_policy.for_visit(visit)
     body = @message_templates.message_body(visit, channel, purposes, language: contact&.language)
     token = SecureRandom.hex(RECEIPT_TOKEN_BYTES)
-    status, receipt = @transport.deliver(@db, channel: channel, destination: destination, body: body, key: token)
+    status, receipt = @transport.deliver(channel: channel, destination: destination, body: body, key: token)
     message = Message.create!(
       patient_id: visit.patient_id, clinic_id: visit.clinic_id,
       clinic_name: visit.clinic.name, sender: visit.sender,

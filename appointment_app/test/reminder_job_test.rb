@@ -2,6 +2,8 @@ require_relative "test_helper"
 require "stringio"
 
 class ReminderJobTest < Minitest::Test
+  self.committed_demo_tests = %w[test_failed_batch_can_be_retried_without_duplicate_delivery]
+
   def setup
     restore_demo_fixture
   end
@@ -38,23 +40,25 @@ class ReminderJobTest < Minitest::Test
   end
 
   def test_failed_batch_can_be_retried_without_duplicate_delivery
-    original_batch = ReminderFlow.instance_method(:run_daily_batch)
+    original_send = ReminderSender.instance_method(:call)
+    SourceSync.update_all(last_synced_at: Time.utc(2000))
     ClinicSetting.update_all(last_reminder_on: nil)
-    ReminderFlow.define_method(:run_daily_batch) do |clinic_id, day|
-      original_batch.bind_call(self, clinic_id, day)
+    ReminderSender.define_method(:call) do |**options|
+      original_send.bind_call(self, **options)
       raise "failure after batch writes"
     end
     before = Message.count
     assert_raises(ReminderJob::Failure) { ReminderJob.new.perform }
     assert_equal before, Message.count
+    refute SourceSync.status.fetch("stale"), "The successful refresh must survive batch rollback."
     assert ClinicSetting.where.not(last_reminder_on: nil).empty?
-    ReminderFlow.define_method(:run_daily_batch, original_batch)
+    ReminderSender.define_method(:call, original_send)
     ReminderJob.new.perform
     after = Message.count
     ReminderJob.new.perform
     assert_equal after, Message.count
     assert_includes ClinicSetting.pluck(:last_reminder_on), TEST_NOW.to_date
   ensure
-    ReminderFlow.define_method(:run_daily_batch, original_batch)
+    ReminderSender.define_method(:call, original_send)
   end
 end

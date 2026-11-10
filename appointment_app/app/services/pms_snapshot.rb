@@ -9,26 +9,35 @@ class PmsSnapshot
 
   CACHE_MODELS = { "clinics" => Clinic, "patients" => Patient, "appointments" => Appointment }.freeze
 
-  def initialize(db)
-    @db = db
+  def refresh
+    ApplicationRecord.transaction do
+      Database.lock_snapshot
+      import_snapshot
+    end
   end
 
-  def refresh
-    # The cache rows and freshness timestamp commit or roll back together.
-    @db.transaction do
+  def refresh_if_stale
+    return unless SourceSync.status["stale"]
+
+    ApplicationRecord.transaction do
       Database.lock_snapshot
-      snapshot = PmsReplica.read
-      validate_snapshot!(snapshot)
-      upsert_source_records(snapshot)
-      grant_default_demo_permissions
-      mark_missing_scheduled_appointments(snapshot.fetch("appointments"))
-      record_sync_time
+      import_snapshot if SourceSync.status["stale"]
     end
-  rescue KeyError => error
-    raise ReminderFlow::Conflict, "PMS snapshot unavailable: #{error.class}."
   end
 
   private
+
+  # The cache rows and freshness timestamp commit or roll back together.
+  def import_snapshot
+    snapshot = PmsReplica.read
+    validate_snapshot!(snapshot)
+    upsert_source_records(snapshot)
+    grant_default_demo_permissions
+    mark_missing_scheduled_appointments(snapshot.fetch("appointments"))
+    record_sync_time
+  rescue KeyError => error
+    raise ReminderFlow::Conflict, "PMS snapshot unavailable: #{error.class}."
+  end
 
   def validate_snapshot!(snapshot)
     raise ReminderFlow::Conflict, "Invalid PMS snapshot." unless snapshot.is_a?(Hash)

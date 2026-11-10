@@ -80,13 +80,14 @@ Reporting maps `complete` to completed, `broken` to rescheduled, and `unschedule
 
 | Responsibility | Start here |
 | --- | --- |
-| Shared request transactions, CSRF protection, and conflict handling | `app/controllers/application_controller.rb` |
+| CSRF protection and conflict handling | `app/controllers/application_controller.rb` |
 | Source records, relationships, and reconciliation selection | `app/models/appointment.rb`, `visit.rb`, `patient.rb` |
 | Screen data | `app/queries/appointments_query.rb`, `board_query.rb`, `case_detail_query.rb` |
 | JSON fields exposed to React | `app/serializers/` |
 | Staff claim, contact attempt, and final outcome | `app/services/record_follow_up.rb` |
 | Phone/email validation and adult recipient selection | `app/services/contact_policy.rb` |
-| Visit reconciliation and daily batch transaction | `app/services/reminder_flow.rb` |
+| Visit reconciliation | `app/services/reconcile_appointments.rb` |
+| Daily batch transaction | `app/services/reminder_flow.rb` |
 | Applying contact/schedule decisions and recording deliveries | `app/services/reminder_sender.rb` |
 | Day 7/6/3/1 timing decisions | `app/services/reminder_schedule.rb` |
 | English and Spanish message text | `app/services/message_templates.rb` |
@@ -99,18 +100,18 @@ Reporting maps `complete` to completed, `broken` to rescheduled, and `unschedule
 | Case/calendar reply presentation | `Visit#latest_patient_reply` → `AppointmentSerializer` → `app/frontend/format.js` |
 | Bounded reply examples | `test/reply_test.rb` |
 
-For an appointment page, trace controller access checks → `AppointmentsQuery` → appointment/visit models → `AppointmentSerializer` → React. For reconciliation, trace `ReminderFlow#reconcile_appointments` → `Appointment.needing_reconciliation` → `Visit#matches_appointment?`. The old visit is retired under a database lock before a replacement revision is created. Patient, clinic, and time changes require a new confirmation; provider and duration edits do not.
+For an appointment page, trace controller access checks → `AppointmentsQuery` → appointment/visit models → `AppointmentSerializer` → React. For reconciliation, trace `ReconcileAppointments#for_clinic` → `Appointment.needing_reconciliation` → `ReconcileAppointments#reconcile_appointment`. The old visit is retired under a database lock before a replacement revision is created. Patient, clinic, and time changes require a new confirmation; provider and duration edits do not.
 
 Runtime models connect only to the application database. `PmsRecord` marks source-cache models read-only for ordinary model writes, while the transactional importer uses bulk SQL to update that cache. `PmsReplica` reads the separate source using its SELECT-only role. The database session shares one connection between SQL and Active Record; provisioning uses a separate admin connection.
 
 
 The visit loader returns `Visit` models with related records preloaded. `ContactPolicy` owns adult/guarantor checks and returns a named `Recipient` value. Serializers format screen responses. Case and calendar queries use `Visit#latest_patient_reply` and `AppointmentSerializer` for shared reply fields, including `declined_reply`. Both screens use `confirmationLabel` from `app/frontend/format.js`. An open review takes display precedence over a recorded confirmation without deleting that confirmation.
 
-Clinic and staff access checks retain `Clinic` and `StaffMember` records. `Clinic.messaging_enabled` selects the usable workspaces; `ClinicSerializer` adds timezone and sender only at the response boundary. The controller's `with_database_transaction` name makes request transaction ownership visible. Reply requests call `ReceiveReply` directly; follow-up mutations call `FollowUpWorkflow` directly instead of forwarding through `ReminderFlow`.
+Read actions call their queries directly. Staff requests check the scoped case before refreshing the source for final outcomes. The refresh commits independently. RecordFollowUp acquires the clinic lock and rechecks the case, staff assignment and clinic access. It reconciles the appointments, then locks and reloads the case before applying the requested outcome.
 
-`ReminderSchedule` receives a visit, time, sent messages, response state, and email availability explicitly. `ReceiveReply` uses sent-message records to identify candidates, then confirms through `Visit#confirm!` or creates staff work through `FollowUpWorkflow`. The controller reconciles source changes before passing the case record and explicit staff identity, version, outcome, issue ID, and note to `RecordFollowUp`. The action locks/reloads the case before checking ownership and version. A stale-action result allows reconciliation's automatic closures to commit.
+ReconcileAppointments owns visit revision changes and calls FollowUpWorkflow to close obsolete issues. FollowUpCase owns its version, owner and progress transition. A returned stale-case conflict commits reconciliation. A raised rejection rolls back reconciliation and any action writes. Both paths preserve the earlier successful source refresh.
 
-`ReminderFlow#run_daily_batch` owns the transaction covering its date marker and fake deliveries; `ReceiveReply#reply` owns its reply transaction. Staff actions run inside the controller's transaction. Clinic locks serialize sending, replies, and staff changes. `Database.open` supplies the app session; `Database.provision` opens the setup connection. Bulk SQL and Active Record share the app session's connection and rollback. Unexpected runner failures log exception class, cause class, and source location, omitting exception messages that could contain patient text.
+ReceiveReply owns the reply transaction. It reloads the sent receipt and selects its visit under the clinic lock, then takes the request-key lock before checking for duplicates and recording a decision. ReminderFlow#run_daily_batch owns the daily marker and fake deliveries in one transaction. Database.open borrows the app connection for raw SQL fixtures and the scale command. Database.provision opens the setup connection. Unexpected runner failures log exception classes and locations so patient text in exception messages stays out of logs.
 
 These transaction guarantees apply to the fake adapter. A real provider cannot undo a delivered message when our database rolls back; a production adapter needs a durable delivery/reconciliation design.
 
@@ -118,7 +119,7 @@ The report reads appointments in batches and counts the supplied statuses in Rub
 
 Rails migrations own table definitions and version history. Ruby seeds build the synthetic records and walkthrough history. SQL remains at PostgreSQL-specific boundaries: database/account permissions, the separate SELECT-only reader, bulk cache import, concurrency locks, database-clock freshness, and the isolated scale fixture. Controllers, screen queries, reply matching, and follow-up operations use model records.
 
-Controller responsibilities: `ApplicationController` shares request transactions and error handling; `DeskController` handles front-desk work; `PatientsController` handles inboxes and replies; `OperationsController` handles leadership reports; `WorkspacesController` serves the React shell and workspace selection.
+Controller responsibilities: `ApplicationController` shares CSRF protection and conflict handling; `DeskController` handles front-desk work; `PatientsController` handles inboxes and replies; `OperationsController` handles leadership reports; `WorkspacesController` serves the React shell and workspace selection.
 
 
 Database setup: `bin/setup.rb` provisions accounts, calls `bin/setup_replica.rb` for the separate source migrations and `db/replica/seeds.rb`, runs `db/migrate/`, and loads `db/seeds.rb`. App setup imports the PMS snapshot and provisions clinic settings and staff from configuration. The workflow creates its own history. Tests load their own fixtures.

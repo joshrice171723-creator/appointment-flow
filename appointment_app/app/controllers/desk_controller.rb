@@ -1,50 +1,43 @@
 class DeskController < ApplicationController
   def appointments
-    with_database_transaction do |flow|
-      staff, clinic = staff_scope
-      zone = Time.find_zone(clinic.setting.timezone) || "UTC"
-      today = flow.now.in_time_zone(zone).to_date
-      date = calendar_date(today) if params.key?(:date)
-      week = date&.beginning_of_week
-      visits = AppointmentsQuery.new(flow, clinic, date: date).call
-      { staff: staff.attributes, clinic: ClinicSerializer.as_json(clinic), visits: visits, today: today, date: date, week: week,
-        sync_status: flow.sync_status }
-    end
+    staff, clinic = staff_scope
+    zone = Time.find_zone(clinic.setting.timezone) || "UTC"
+    today = Time.current.in_time_zone(zone).to_date
+    date = calendar_date(today) if params.key?(:date)
+    visits = AppointmentsQuery.new(clinic, date: date).call
+    render json: { staff: staff.attributes, clinic: ClinicSerializer.as_json(clinic), visits: visits,
+      today: today, date: date, week: date&.beginning_of_week, sync_status: SourceSync.status }
   end
 
   def board
-    with_database_transaction do |flow|
-      staff, clinic = staff_scope
-      cases = BoardQuery.call(flow, clinic.id)
-      { staff: staff.attributes, clinic: ClinicSerializer.as_json(clinic), cases: cases, now: flow.now,
-        sync_status: flow.sync_status }
-    end
+    staff, clinic = staff_scope
+    render json: { staff: staff.attributes, clinic: ClinicSerializer.as_json(clinic),
+      cases: BoardQuery.call(clinic.id), now: Time.current, sync_status: SourceSync.status }
   end
 
   def case_detail
-    with_database_transaction do |flow|
-      entry, staff, clinic = scoped_case
-      CaseDetailQuery.call(flow, entry, staff, clinic)
-    end
+    entry, staff, clinic = scoped_case
+    render json: CaseDetailQuery.call(entry, staff, clinic)
   end
 
   def work
-    final_action = %w[confirmed rescheduled canceled].include?(params[:outcome])
-    with_database_transaction(refresh_source: final_action && session[:staff].present? ? :required : false) do |flow|
-      entry, staff, clinic = scoped_case
-      flow.reconcile_appointments(clinic.id)
-      result = RecordFollowUp.call(
-        now: flow.now, follow_up: entry,
-        staff_id: staff.id, staff_name: staff.name,
-        version: params[:version], outcome: params[:outcome],
-        issue_id: params[:issue], note: params[:note]
-      )
-      render json: result, status: :conflict if result[:error]
-      result
-    end
+    entry, staff = scoped_case
+    action = RecordFollowUp.new(
+      outcome: params[:outcome], version: params[:version], issue_id: params[:issue], note: params[:note]
+    )
+    refresh_source_for_final_outcome if action.requires_source_refresh?
+
+    result = action.reconcile_and_record(follow_up: entry, staff_id: staff.id)
+    render json: result, status: result[:error] ? :conflict : :ok
   end
 
   private
+
+  def refresh_source_for_final_outcome
+    PmsSnapshot.new.refresh
+  rescue ReminderFlow::Conflict
+    raise ReminderFlow::Conflict, "Appointment data could not be refreshed. You can still claim work or record a contact attempt."
+  end
 
   def calendar_date(today)
     return today if params[:date] == "today"

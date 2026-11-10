@@ -10,34 +10,31 @@ class WorkspacesController < ApplicationController
   end
 
   def workspaces
-    with_database_transaction do |flow|
-      { clinics: Clinic.messaging_enabled.map { |clinic| ClinicSerializer.as_json(clinic) }, staff: StaffMember.order(:id).map(&:attributes),
-        reporting_clinic_count: Clinic.count,
-        now: flow.now }
-    end
+    render json: {
+      clinics: Clinic.messaging_enabled.map { |clinic| ClinicSerializer.as_json(clinic) },
+      staff: StaffMember.order(:id).map(&:attributes), reporting_clinic_count: Clinic.count, now: Time.current
+    }
   end
 
   def enter
-    with_database_transaction do |flow|
-      case params[:workspace]
-      when "desk"
-        clinic = Clinic.messaging_enabled.find_by(id: params[:clinic].to_i)
-        staff = StaffMember.find_by(id: params[:staff].to_i)
-        require_access(clinic && staff && clinic.id == staff.clinic_id)
-        switch_workspace
-        session[:staff] = staff.id
-        { path: "/front-desk?clinic=#{clinic.id}" }
-      when "apex"
-        switch_workspace
-        session[:operations] = true
-        { path: "/operations" }
-      when "patient"
-        switch_workspace
-        session[:patient] = true
-        { path: "/patient" }
-      else
-        raise ReminderFlow::Conflict, "Choose a workspace."
-      end
+    case params[:workspace]
+    when "desk"
+      clinic = Clinic.messaging_enabled.find_by(id: params[:clinic].to_i)
+      staff = StaffMember.find_by(id: params[:staff].to_i)
+      require_access(clinic && staff && clinic.id == staff.clinic_id)
+      switch_workspace
+      session[:staff] = staff.id
+      render json: { path: "/front-desk?clinic=#{clinic.id}" }
+    when "apex"
+      switch_workspace
+      session[:operations] = true
+      render json: { path: "/operations" }
+    when "patient"
+      switch_workspace
+      session[:patient] = true
+      render json: { path: "/patient" }
+    else
+      raise ReminderFlow::Conflict, "Choose a workspace."
     end
   end
 

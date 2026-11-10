@@ -1,68 +1,104 @@
 class RecordFollowUp
   NOTE_LENGTH = (3..1000).freeze
+  FINAL_OUTCOMES = %w[confirmed rescheduled canceled].freeze
+  ISSUE_OUTCOMES = (["attempted"] + FINAL_OUTCOMES).freeze
 
-  # The controller owns the transaction covering reconciliation and this action.
-  # Conflicts return a result so automatic closures from reconciliation can commit.
-  def self.call(now:, follow_up:, staff_id:, staff_name:, version:, outcome:, issue_id:, note:)
-    follow_up.lock!
+  def initialize(outcome:, version:, issue_id: nil, note: nil)
+    @outcome = outcome
+    @version = version
+    @issue_id = issue_id
+    @note = note
+  end
+
+  def requires_source_refresh?
+    FINAL_OUTCOMES.include?(@outcome)
+  end
+
+  # A required source refresh commits before this transaction begins.
+  def reconcile_and_record(follow_up:, staff_id:)
     clinic_id = follow_up.clinic_id
-    stale_form = follow_up.version != version.to_i
-    claimed_by_someone_else = follow_up.owner_id && follow_up.owner_id != staff_id
-    if stale_form || follow_up.state == "resolved" || claimed_by_someone_else
-      # Returning an error preserves the refreshed source and automatic closures.
-      return { error: "This case changed. Refresh it before acting." }
-    end
+    ApplicationRecord.uncached do
+      ApplicationRecord.transaction do
+        Database.lock_clinic(clinic_id)
+        staff = StaffMember.find_by(id: staff_id, clinic_id: clinic_id)
+        current_case = FollowUpCase.for_clinic(clinic_id).find_by(id: follow_up.id)
+        unless staff && current_case && Clinic.messaging_enabled.exists?(id: clinic_id)
+          raise ReminderFlow::Conflict, "Open the appropriate workspace first."
+        end
 
-    note = note.to_s.strip
-    visit = nil
-    event_id = nil
-
-    if outcome == "claim"
-      ActivityEvent.record(
-        actor: staff_name, kind: "claim", body: "Claimed responsibility for this follow-up.",
-        at: now, case_id: follow_up.id
-      )
-    else
-      unless follow_up.owner_id == staff_id
-        raise ReminderFlow::Conflict, "Open the appropriate workspace first."
-      end
-      valid_outcome = %w[attempted confirmed rescheduled canceled].include?(outcome)
-      unless valid_outcome && NOTE_LENGTH.cover?(note.length)
-        raise ReminderFlow::Conflict, "Choose an action and record what happened."
-      end
-
-      issue = FollowUpIssue.open.find_by(id: issue_id.to_i, case_id: follow_up.id)
-      raise ReminderFlow::Conflict, "Choose an open issue." unless issue
-
-      visit = Visit.current.for_clinic(clinic_id).where(id: issue.visit_id).with_context.first
-      raise ReminderFlow::Conflict, "This appointment changed." unless visit
-
-      visit.confirm!(actor: staff_name, at: now, agreement: true) if outcome == "confirmed"
-      event_id = ActivityEvent.record(
-        actor: staff_name, kind: outcome, body: note,
-        at: now, case_id: follow_up.id, visit_id: visit.id
-      )
-      if outcome == "confirmed"
-        issue.update!(resolved_at: now, resolution_event_id: event_id)
+        now = Time.current
+        ReconcileAppointments.new(now: now).for_clinic(clinic_id)
+        # A returned conflict commits reconciliation. An exception rolls it back.
+        record(follow_up: current_case, staff: staff, now: now)
       end
     end
+  end
 
-    follow_up.reload
-    follow_up.update!(
-      owner_id: staff_id, state: "progress", version: follow_up.version + 1, updated_at: now
+  # Assessment replay supplies its own appointment state and observation time.
+  def record(follow_up:, staff:, now:)
+    follow_up.with_lock do
+      if follow_up.changed_for_staff?(staff, version: @version.to_i)
+        next { error: "This case changed. Refresh it before acting." }
+      end
+
+      workflow = FollowUpWorkflow.new(now: now)
+      if @outcome == "claim"
+        record_claim(follow_up, staff, now: now)
+        workflow.finish_cases(follow_up.clinic_id)
+      else
+        record_issue_outcome(follow_up, staff, now: now, workflow: workflow)
+      end
+
+      message = if @outcome == "attempted"
+        "Contact attempt recorded. Follow-up stays open."
+      else
+        "Follow-up saved."
+      end
+      { message: message }
+    end
+  end
+
+  private
+
+  def record_claim(follow_up, staff, now:)
+    ActivityEvent.record(
+      actor: staff.name, kind: "claim", body: "Claimed responsibility for this follow-up.",
+      at: now, case_id: follow_up.id
     )
-    workflow = FollowUpWorkflow.new(now: now)
-    if %w[rescheduled canceled].include?(outcome)
+    follow_up.mark_in_progress!(staff: staff, at: now)
+  end
+
+  def record_issue_outcome(follow_up, staff, now:, workflow:)
+    unless follow_up.owner_id == staff.id
+      raise ReminderFlow::Conflict, "Open the appropriate workspace first."
+    end
+    note = @note.to_s.strip
+    unless ISSUE_OUTCOMES.include?(@outcome) && NOTE_LENGTH.cover?(note.length)
+      raise ReminderFlow::Conflict, "Choose an action and record what happened."
+    end
+
+    issue = follow_up.issues.open.find_by(id: @issue_id.to_i)
+    raise ReminderFlow::Conflict, "Choose an open issue." unless issue
+
+    visit = Visit.current.for_clinic(follow_up.clinic_id).with_context.find_by(id: issue.visit_id)
+    raise ReminderFlow::Conflict, "This appointment changed." unless visit
+
+    if @outcome == "confirmed"
+      visit.confirm!(actor: staff.name, at: now, agreement: true)
+      # Confirmation can close issues and advance this case's version.
+      follow_up.reload
+    end
+    event_id = ActivityEvent.record(
+      actor: staff.name, kind: @outcome, body: note,
+      at: now, case_id: follow_up.id, visit_id: visit.id
+    )
+    issue.update!(resolved_at: now, resolution_event_id: event_id) if @outcome == "confirmed"
+    follow_up.mark_in_progress!(staff: staff, at: now)
+
+    if %w[rescheduled canceled].include?(@outcome)
       workflow.close_visit_follow_ups(visit, note, event_id: event_id)
     else
-      workflow.finish_cases(clinic_id)
+      workflow.finish_cases(follow_up.clinic_id)
     end
-
-    message = if outcome == "attempted"
-      "Contact attempt recorded. Follow-up stays open."
-    else
-      "Follow-up saved."
-    end
-    { message: message }
   end
 end

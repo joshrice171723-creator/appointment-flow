@@ -7,8 +7,8 @@ class OperationsQuery
   ].freeze
   CONTACT_REASONS = ContactPolicy::HOLD_MESSAGES.merge(ContactPolicy::ISSUE_REASONS).invert.freeze
 
-  def self.call(flow)
-    new(flow.now).call
+  def self.call(now: Time.current)
+    new(now).call
   end
 
   def initialize(now)

@@ -20,28 +20,30 @@ class CleanupTest < Minitest::Test
   def test_wording_does_not_control_contact_work
     Database.open do |db|
       db.transaction do
-        flow = ReminderFlow.new(db)
-        flow.reconcile_appointments(1)
+        flow = ReminderFlow.new
+        ReconcileAppointments.new(now: flow.now).for_clinic(1)
         visit = flow.load_visits(1).find { |row| row["patient_id"] == 104 }
         assert_equal :no_contact, flow.contact_policy.hold_code(visit)
         flow.contact_policy.define_singleton_method(:hold) { |_record, **_options| "Contact details are unavailable." }
         flow.run(1)
-        issue = flow.execute_sql_first_row("SELECT code,reason FROM desk.issues WHERE visit_id=$1", visit.id)
+        issue = db.first_row("SELECT code,reason FROM desk.issues WHERE visit_id=$1", visit.id)
         assert_equal ["contact", ContactPolicy::ISSUE_REASONS.fetch(:missing_phone)], issue.values_at("code", "reason")
-        assert_nil flow.execute_sql_first_row("SELECT 1 FROM desk.message_items WHERE visit_id=$1", visit.id)
+        assert_nil db.first_row("SELECT 1 FROM desk.message_items WHERE visit_id=$1", visit.id)
 
         contact_issue = FollowUpIssue.find_by!(visit_id: visit.id, code: "contact")
         follow_up = contact_issue.follow_up_case
         staff = StaffMember.find(11)
         source_before = visit.patient.attributes
-        RecordFollowUp.call(now: flow.now, follow_up: follow_up, staff_id: staff.id, staff_name: staff.name,
-          version: follow_up.version, outcome: "claim", issue_id: nil, note: nil)
-        RecordFollowUp.call(now: flow.now, follow_up: follow_up.reload, staff_id: staff.id, staff_name: staff.name,
-          version: follow_up.version, outcome: "attempted", issue_id: contact_issue.id, note: "Tried to reach the patient.")
+        RecordFollowUp.new(version: follow_up.version, outcome: "claim")
+          .record(follow_up: follow_up, staff: staff, now: flow.now)
+        RecordFollowUp.new(version: follow_up.reload.version, outcome: "attempted",
+          issue_id: contact_issue.id, note: "Tried to reach the patient.")
+          .record(follow_up: follow_up, staff: staff, now: flow.now)
         assert_nil contact_issue.reload.resolved_at
 
-        RecordFollowUp.call(now: flow.now, follow_up: follow_up.reload, staff_id: staff.id, staff_name: staff.name,
-          version: follow_up.version, outcome: "confirmed", issue_id: contact_issue.id, note: "Confirmed in person.")
+        RecordFollowUp.new(version: follow_up.reload.version, outcome: "confirmed",
+          issue_id: contact_issue.id, note: "Confirmed in person.")
+          .record(follow_up: follow_up, staff: staff, now: flow.now)
         flow.run(1)
         assert contact_issue.reload.resolved_at
         assert_equal "confirmed", contact_issue.resolution_event.kind
@@ -54,10 +56,9 @@ class CleanupTest < Minitest::Test
 
   def test_invalid_snapshot_preserves_cached_records_and_freshness
     Database.open do |db|
-      flow = ReminderFlow.new(db)
-      snapshot = PmsSnapshot::COLUMNS.to_h { |table, _| [table, flow.execute_sql_rows("SELECT * FROM pms.#{table}")] }
-      before = flow.execute_sql_rows("SELECT * FROM pms.clinics ORDER BY id")
-      synced_at = flow.sync_status.fetch("last_synced_at")
+      snapshot = PmsSnapshot::COLUMNS.to_h { |table, _| [table, db.rows("SELECT * FROM pms.#{table}")] }
+      before = db.rows("SELECT * FROM pms.clinics ORDER BY id")
+      synced_at = SourceSync.status.fetch("last_synced_at")
       snapshot.fetch("clinics").first["name"] = "Must not be saved"
       invalid_payloads = [nil, [], snapshot.merge("patients" => ["bad record"]),
                           snapshot.merge("appointments" => [false])]
@@ -65,18 +66,18 @@ class CleanupTest < Minitest::Test
       invalid_payloads.each do |payload|
         with_replica(payload) do
           # Import owns atomicity even when its caller supplies no transaction.
-          assert_raises(ReminderFlow::Conflict) { PmsSnapshot.new(db).refresh }
+          assert_raises(ReminderFlow::Conflict) { PmsSnapshot.new.refresh }
         end
-        assert_equal before, flow.execute_sql_rows("SELECT * FROM pms.clinics ORDER BY id")
-        assert_equal synced_at, flow.sync_status.fetch("last_synced_at")
+        assert_equal before, db.rows("SELECT * FROM pms.clinics ORDER BY id")
+        assert_equal synced_at, SourceSync.status.fetch("last_synced_at")
       end
     end
   end
 
   def test_flow_uses_real_time
-    Database.open { |db| assert_equal TEST_NOW, ReminderFlow.new(db).now }
+    assert_equal TEST_NOW, ReminderFlow.new.now
     travel_to(TEST_NOW + 1.hour)
-    Database.open { |db| assert_equal TEST_NOW + 1.hour, ReminderFlow.new(db).now }
+    assert_equal TEST_NOW + 1.hour, ReminderFlow.new.now
   end
 
   def test_inbox_only_returns_the_selected_conversation

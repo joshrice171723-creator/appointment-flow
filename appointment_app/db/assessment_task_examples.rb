@@ -148,8 +148,7 @@ class AssessmentTaskExamples
     format("(737) %d-%04d", exchange, id % 10_000)
   end
 
-  def initialize(db, now:)
-    @db = db
+  def initialize(now:)
     @now = now
   end
 
@@ -240,8 +239,8 @@ class AssessmentTaskExamples
   end
 
   def reconcile(ids, clinic_id, at)
-    flow = ReminderFlow.new(@db, now: at)
-    Appointment.where(id: ids).each { |appointment| flow.reconcile_appointment(appointment, clinic_id: clinic_id) }
+    reconciliation = ReconcileAppointments.new(now: at)
+    Appointment.where(id: ids).each { |appointment| reconciliation.reconcile_appointment(appointment, clinic_id: clinic_id) }
     Visit.current.where(appointment_id: ids).chronological.with_context.to_a
   end
 
@@ -256,9 +255,8 @@ class AssessmentTaskExamples
   end
 
   def run_batch(visits, at:, send_reminders: true, transport: ReminderFlow::FakeSender.new)
-    flow = ReminderFlow.new(@db, now: at, sender: transport)
-    flow.reminder_sender.call(visits: visits, clinic_id: visits.first.clinic_id,
-      pending_change_ids: Set.new, send_reminders: send_reminders)
+    flow = ReminderFlow.new(now: at, sender: transport)
+    flow.reminder_sender.call(visits: visits, clinic_id: visits.first.clinic_id, send_reminders: send_reminders)
   end
 
   def receive_reply(visit, receipt, text, at:, stage:)
@@ -278,8 +276,8 @@ class AssessmentTaskExamples
            end
     actions << { outcome: outcome, issue_id: issue.id, note: note }
     actions.each do |action|
-      result = RecordFollowUp.call(now: at, follow_up: follow_up.reload, staff_id: staff.id,
-        staff_name: staff.name, version: follow_up.version, issue_id: nil, note: nil, **action)
+      result = RecordFollowUp.new(version: follow_up.reload.version, **action)
+        .record(follow_up: follow_up, staff: staff, now: at)
       raise ReminderFlow::Conflict, result.fetch(:error) if result.key?(:error)
     end
   end

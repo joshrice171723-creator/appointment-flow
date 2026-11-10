@@ -2,7 +2,6 @@ require "pg"
 
 module Database
   APP_URL = "postgresql://flow_app@127.0.0.1:55439/apex_flow_contact_demo"
-  CONNECTION_LOCK = Mutex.new
   # Separate advisory-lock namespaces prevent unrelated workflows sharing a lock.
   SNAPSHOT_LOCK_KEY = 824020
   CLINIC_LOCK_NAMESPACE = 824021
@@ -11,14 +10,8 @@ module Database
   LOCK_KEY_MODULUS = 2_147_483_647
   REQUEST_HASH_SEED = 0
 
+  # Raw SQL fixtures and benchmarks borrow Rails' app connection.
   def self.open
-    url = ENV.fetch("DENTAL_DATABASE_URL", APP_URL)
-    CONNECTION_LOCK.synchronize do
-      if @connected_url != url
-        ApplicationRecord.establish_connection(url)
-        @connected_url = url
-      end
-    end
     ApplicationRecord.connection_pool.with_connection do |connection|
       ApplicationRecord.uncached { yield Session.new(connection) }
     end
@@ -77,6 +70,14 @@ module Database
 
     def exec_params(sql, parameters)
       @raw.exec_params(sql, parameters).map_types!(@result_types)
+    end
+
+    def rows(sql, *args)
+      exec_params(sql, args).to_a
+    end
+
+    def first_row(sql, *args)
+      rows(sql, *args).first
     end
 
     def transaction

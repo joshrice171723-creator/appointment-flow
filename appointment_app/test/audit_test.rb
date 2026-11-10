@@ -59,10 +59,9 @@ class AuditTest < Minitest::Test
     after = workflow_records
     assert_equal before.fetch("messages"), after.fetch("messages")
     Database.open do |db|
-      flow = ReminderFlow.new(db)
-      assert_equal "resolved", flow.execute_sql_first_row("SELECT state FROM desk.cases WHERE id=$1", case_id).fetch("state")
-      refute flow.sync_status.fetch("stale")
-      assert flow.execute_sql_first_row("SELECT 1 FROM desk.issues i JOIN desk.visits v ON v.id=i.visit_id WHERE v.patient_id=162 AND i.resolved_at IS NULL")
+      assert_equal "resolved", db.first_row("SELECT state FROM desk.cases WHERE id=$1", case_id).fetch("state")
+      refute SourceSync.status.fetch("stale")
+      assert db.first_row("SELECT 1 FROM desk.issues i JOIN desk.visits v ON v.id=i.visit_id WHERE v.patient_id=162 AND i.resolved_at IS NULL")
     end
   end
 
@@ -77,7 +76,7 @@ class AuditTest < Minitest::Test
       source = snapshot.fetch("appointments").find { |row| row.fetch("id") == 123 }
       source.merge!(change).merge!("provider_name" => "Updated provider")
       with_replica(snapshot) do
-        Database.open { |db| db.transaction { ReminderFlow.new(db).import_snapshot } }
+        PmsSnapshot.new.refresh
       end
       before = workflow_records
 
@@ -108,7 +107,7 @@ end
 
 class MessageLanguageTest < Minitest::Test
   def test_english_variants_share_the_seed_and_live_policy
-    flow = ReminderFlow.new(nil)
+    flow = ReminderFlow.new
     [nil, "", "  ", " English ", "EN", "en-US", "EN_gb"].each { |value| assert flow.message_templates.english?(value), value.inspect }
     ["es", "fr", "enough", "en-US extra"].each { |value| refute flow.message_templates.english?(value), value }
   end

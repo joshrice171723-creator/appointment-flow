@@ -3,6 +3,8 @@ class ActivityEvent < ApplicationRecord
   belongs_to :visit, optional: true
   belongs_to :message, optional: true
 
+  scope :pms_change, -> { where(kind: %w[rescheduled canceled]) }
+
   def self.record(actor:, kind:, body:, at:, case_id: nil, visit_id: nil, message_id: nil, request_key: nil)
     create!(
       actor: actor, kind: kind, body: body, created_at: at,

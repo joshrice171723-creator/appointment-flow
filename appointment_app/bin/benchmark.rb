@@ -44,7 +44,7 @@ Database.open do |db|
   db.exec("DROP SCHEMA desk CASCADE; DROP SCHEMA pms CASCADE")
   ActiveRecord::Base.connection_pool.schema_migration.delete_all_versions
   ActiveRecord::Base.connection_pool.migration_context.migrate
-  import_seconds = Benchmark.realtime { db.transaction { ReminderFlow.new(db).import_snapshot } }
+  import_seconds = Benchmark.realtime { PmsSnapshot.new.refresh }
   db.exec(<<~SQL)
     INSERT INTO desk.clinic_settings(clinic_id,timezone,sender)
     SELECT id,'America/Chicago','+1512555'||lpad(id::text,4,'0') FROM pms.clinics;
@@ -59,20 +59,19 @@ Database.open do |db|
   SQL
   sent = 0
   batch_seconds = Benchmark.realtime do
-    ReminderFlow.new(db).due_batches.each do |clinic, day|
-      db.transaction { sent += ReminderFlow.new(db).run_daily_batch(clinic, day) }
+    ReminderFlow.new.due_batches.each do |clinic, day|
+      sent += ReminderFlow.new.run_daily_batch(clinic, day)
     end
   end
   repeated = 0
   repeat_seconds = Benchmark.realtime do
     (1..60).each do |clinic|
-      db.transaction { repeated += ReminderFlow.new(db).run_daily_batch(clinic, Date.new(2026,11,5)) }
+      repeated += ReminderFlow.new.run_daily_batch(clinic, Date.new(2026,11,5))
     end
   end
-  flow = ReminderFlow.new(db)
-  counts = flow.execute_sql_first_row("SELECT (SELECT count(*) FROM pms.clinics) clinics,(SELECT count(*) FROM pms.appointments) appointments,(SELECT count(*) FROM desk.messages) messages")
+  counts = db.first_row("SELECT (SELECT count(*) FROM pms.clinics) clinics,(SELECT count(*) FROM pms.appointments) appointments,(SELECT count(*) FROM desk.messages) messages")
   raise "Scale fixture or duplicate protection failed: #{counts}" unless counts.values_at("clinics","appointments","messages") == [60,56000,4000] && sent == 4000 && repeated.zero?
-  report_seconds = Benchmark.realtime { OperationsQuery.call(flow) }
+  report_seconds = Benchmark.realtime { OperationsQuery.call }
   puts JSON.pretty_generate(counts.merge(appointments_per_day: 4000, days: 14,
     full_replica_import_seconds: import_seconds.round(3), batch_seconds: batch_seconds.round(3),
     reporting_seconds: report_seconds.round(3), repeated_batch_seconds: repeat_seconds.round(3), duplicate_sends: repeated,

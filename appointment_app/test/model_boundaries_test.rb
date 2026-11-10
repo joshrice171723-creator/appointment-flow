@@ -23,7 +23,7 @@ class ModelBoundariesTest < Minitest::Test
       @attempts = 0
     end
 
-    def deliver(db, **message)
+    def deliver(**message)
       @attempts += 1
       raise "Simulated mid-batch failure" if @attempts == 2
 
@@ -124,16 +124,16 @@ class ModelBoundariesTest < Minitest::Test
         start_at: Time.utc(2026, 11, 12, 12), status: "scheduled"
       }])
 
-      assert_equal 1, ReminderFlow.new(db).run(clinic_id)
+      assert_equal 1, ReminderFlow.new.run(clinic_id)
       assert_equal clinic_id, Message.where(clinic_id: clinic_id).sole.clinic_id
-      assert_equal 0, ReminderFlow.new(db).run(clinic_id)
+      assert_equal 0, ReminderFlow.new.run(clinic_id)
     end
   end
 
   def test_reconciliation_selects_schedule_changes_but_ignores_routine_edits
     with_rollback do |db|
-      flow = ReminderFlow.new(db)
-      flow.reconcile_appointments(AUSTIN_CLINIC_ID)
+      flow = ReminderFlow.new
+      ReconcileAppointments.new(now: flow.now).for_clinic(AUSTIN_CLINIC_ID)
 
       moved_clinic = Appointment.find(102)
       moved_time = Appointment.find(103)
@@ -159,8 +159,8 @@ class ModelBoundariesTest < Minitest::Test
 
   def test_visit_loading_scopes_permissions_and_guarantor_matching
     with_rollback do |db|
-      flow = ReminderFlow.new(db)
-      flow.reconcile_appointments(AUSTIN_CLINIC_ID)
+      flow = ReminderFlow.new
+      ReconcileAppointments.new(now: flow.now).for_clinic(AUSTIN_CLINIC_ID)
       child_visit = Visit.current.find_by!(appointment_id: CHILD_APPOINTMENT_ID)
       loaded_visit = flow.load_visits(AUSTIN_CLINIC_ID, ids: [child_visit.id]).sole
       contact = flow.contact_policy.for_visit(loaded_visit)
@@ -203,7 +203,7 @@ class ModelBoundariesTest < Minitest::Test
         appointment_id: UNLINKED_APPOINTMENT_ID, patient_id: MISSING_PATIENT_ID,
         clinic_id: AUSTIN_CLINIC_ID, revision: "missing-patient", start_at: TEST_NOW
       }])
-      flow = ReminderFlow.new(db)
+      flow = ReminderFlow.new
       visit = flow.load_visits(AUSTIN_CLINIC_ID, patient_id: MISSING_PATIENT_ID).sole
 
       assert_nil visit.patient
@@ -221,7 +221,7 @@ class ModelBoundariesTest < Minitest::Test
         payload = arguments.last
         queries << payload[:sql] if payload[:sql].start_with?("SELECT") && payload[:name] != "SCHEMA"
       end
-      flow = ReminderFlow.new(db)
+      flow = ReminderFlow.new
 
       ActiveSupport::Notifications.subscribed(listener, "sql.active_record") do
         visits = flow.load_visits(AUSTIN_CLINIC_ID, current: false)
@@ -250,7 +250,7 @@ class ModelBoundariesTest < Minitest::Test
       }])
       ClinicSetting.where(clinic_id: AUSTIN_CLINIC_ID).update_all(last_reminder_on: nil)
       sender = FailOnSecondDelivery.new
-      flow = ReminderFlow.new(db, sender: sender)
+      flow = ReminderFlow.new(sender: sender)
       before = [Message.count, MessageItem.count, ActivityEvent.count]
 
       # No surrounding transaction: the public batch method must own its rollback.
@@ -260,10 +260,10 @@ class ModelBoundariesTest < Minitest::Test
       assert_nil ClinicSetting.find(AUSTIN_CLINIC_ID).last_reminder_on
       refute Visit.exists?(appointment_id: [991001, 991002])
 
-      retry_flow = ReminderFlow.new(db)
+      retry_flow = ReminderFlow.new
       assert_operator retry_flow.run_daily_batch(AUSTIN_CLINIC_ID, TEST_NOW.to_date), :>=, 2
       assert_equal TEST_NOW.to_date, ClinicSetting.find(AUSTIN_CLINIC_ID).last_reminder_on
-      assert_equal 0, ReminderFlow.new(db).run_daily_batch(AUSTIN_CLINIC_ID, TEST_NOW.to_date)
+      assert_equal 0, ReminderFlow.new.run_daily_batch(AUSTIN_CLINIC_ID, TEST_NOW.to_date)
     end
   end
 end

@@ -121,7 +121,7 @@ class ReportingTest < Minitest::Test
         UPDATE pms.appointments SET patient_id=102,start_at='2026-11-06 12:00',status='scheduled' WHERE id=105001;
       SQL
     end
-    Database.open { |db| db.transaction { ReminderFlow.new(db).reconcile_appointments(5) } }
+    Database.open { |db| db.transaction { ReconcileAppointments.new(now: Time.current).for_clinic(5) } }
     enter("desk", clinic: 1, staff: 11)
     get "/api/appointments?clinic=1&date=2026-11-06"
     visits = json.fetch("visits")
@@ -192,8 +192,8 @@ class ReportingTest < Minitest::Test
   def test_cancellation_closes_the_reply_and_earlier_no_response_for_only_that_visit
     case_id, token = Database.open do |db|
       db.transaction do
-        flow = ReminderFlow.new(db)
-        flow.reconcile_appointments(1)
+        flow = ReminderFlow.new
+        ReconcileAppointments.new(now: flow.now).for_clinic(1)
         visits = flow.load_visits(1).index_by(&:appointment_id)
         first = visits.fetch(101166)
         second = visits.fetch(101176)
@@ -203,10 +203,10 @@ class ReportingTest < Minitest::Test
           SELECT m.token FROM desk.messages m JOIN desk.message_items i ON i.message_id=m.id
           WHERE i.visit_id=$1 AND m.channel='Email' AND m.status='sent'
         SQL
-        receipt = flow.execute_sql_first_row(email_receipt, first.id)
+        receipt = db.first_row(email_receipt, first.id)
         unless receipt
           flow.reminder_sender.deliver(visit: first, channel: "Email", destination: first.patient.email, purposes: ["backup"], recipient_id: first.patient_id)
-          receipt = flow.execute_sql_first_row(email_receipt, first.id)
+          receipt = db.first_row(email_receipt, first.id)
         end
         [case_id, receipt.fetch("token")]
       end
@@ -233,14 +233,14 @@ class ReportingTest < Minitest::Test
   def test_resolved_cards_use_recorded_resolution_not_current_owner
     Database.open do |db|
       db.transaction do
-        flow = ReminderFlow.new(db)
-        flow.reconcile_appointments(1)
+        flow = ReminderFlow.new
+        ReconcileAppointments.new(now: flow.now).for_clinic(1)
         patients_with_cases = FollowUpCase.where(clinic_id: 1).pluck(:patient_id)
         visit = flow.load_visits(1, current: false).find do |row|
           row.starts_at_utc < flow.now && !patients_with_cases.include?(row.patient_id)
         end
         case_id = flow.follow_ups.issue(visit, "fixture", "Imported history without an actor.")
-        flow.execute_sql_rows("UPDATE desk.issues SET resolved_at=$2 WHERE case_id=$1", case_id, flow.now)
+        db.rows("UPDATE desk.issues SET resolved_at=$2 WHERE case_id=$1", case_id, flow.now)
         flow.follow_ups.finish_cases(1)
       end
     end
@@ -256,15 +256,15 @@ class ReportingTest < Minitest::Test
     assert unknown
     assert_nil cases.find { |entry| entry["state"] == "attention" }["resolution"]
     Database.open do |db|
-      flow = ReminderFlow.new(db)
+      flow = ReminderFlow.new
       db.transaction do
-        manual_issue = flow.execute_sql_first_row("SELECT * FROM desk.issues WHERE case_id=$1 ORDER BY resolved_at DESC LIMIT 1", manual["id"])
+        manual_issue = db.first_row("SELECT * FROM desk.issues WHERE case_id=$1 ORDER BY resolved_at DESC LIMIT 1", manual["id"])
         ActivityEvent.record(at: flow.now, actor: "Appointment Flow", kind: "follow_up_resolved",
                              body: "Staff recorded a cancellation.",
                              case_id: manual["id"], visit_id: manual_issue["visit_id"])
-        flow.execute_sql_rows("UPDATE desk.events SET body='Canceled after speaking with the patient.' WHERE id=$1", manual_issue["resolution_event_id"])
-        unknown_issue = flow.execute_sql_first_row("SELECT * FROM desk.issues WHERE case_id=$1 LIMIT 1", unknown["id"])
-        flow.execute_sql_rows("UPDATE desk.issues SET resolved_at=NULL WHERE id=$1", unknown_issue["id"])
+        db.rows("UPDATE desk.events SET body='Canceled after speaking with the patient.' WHERE id=$1", manual_issue["resolution_event_id"])
+        unknown_issue = db.first_row("SELECT * FROM desk.issues WHERE case_id=$1 LIMIT 1", unknown["id"])
+        db.rows("UPDATE desk.issues SET resolved_at=NULL WHERE id=$1", unknown_issue["id"])
         visit = flow.load_visits(1, current: false, ids: [unknown_issue["visit_id"]]).first
         flow.follow_ups.close_visit_follow_ups(visit, "The PMS marked this visit complete.")
       end
@@ -281,9 +281,9 @@ class ReportingTest < Minitest::Test
     Database.open do |db|
       db.exec("UPDATE pms.appointments SET status='scheduled',start_at='2026-11-01 01:30' WHERE id=109")
       travel_to(Time.iso8601("2026-11-01T06:45:00Z"))
-      before = OperationsQuery.call(ReminderFlow.new(db))[:rows].find { |row| row["outcome_month"] == "2026-11" && row["clinic_id"] == 1 }
+      before = OperationsQuery.call[:rows].find { |row| row["outcome_month"] == "2026-11" && row["clinic_id"] == 1 }
       travel_to(Time.iso8601("2026-11-01T07:45:00Z"))
-      after = OperationsQuery.call(ReminderFlow.new(db))[:rows].find { |row| row["outcome_month"] == "2026-11" && row["clinic_id"] == 1 }
+      after = OperationsQuery.call[:rows].find { |row| row["outcome_month"] == "2026-11" && row["clinic_id"] == 1 }
       assert_equal (before&.fetch("unknown") || 0) + 1, after.fetch("unknown")
     end
   end

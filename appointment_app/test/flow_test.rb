@@ -32,8 +32,8 @@ class FlowTest < Minitest::Test
   def run_reminders
     Database.open do |db|
       db.transaction do
-        flow = ReminderFlow.new(db)
-        flow.import_snapshot
+        flow = ReminderFlow.new
+        PmsSnapshot.new.refresh
         Clinic.messaging_enabled.sum { |clinic| flow.run(clinic.id) }
       end
     end
@@ -59,7 +59,7 @@ class FlowTest < Minitest::Test
 
   def receipt_token(visit, channel)
     Database.open do |db|
-      ReminderFlow.new(db).execute_sql_first_row(<<~SQL, visit.fetch("appointment_id"), channel).fetch("token")
+      db.first_row(<<~SQL, visit.fetch("appointment_id"), channel).fetch("token")
         SELECT m.token FROM desk.messages m JOIN desk.message_items i ON i.message_id=m.id
         JOIN desk.visits v ON v.id=i.visit_id
         WHERE v.appointment_id=$1 AND m.channel=$2 AND m.status='sent' ORDER BY m.id DESC LIMIT 1
@@ -132,18 +132,18 @@ class FlowTest < Minitest::Test
   def test_daily_batch_uses_clinic_time_and_runs_once_even_after_restarting
     Database.open do |db|
       rollback_fixture(db) do
-        assert_equal [[1, TEST_NOW.to_date]], ReminderFlow.new(db).due_batches
+        assert_equal [[1, TEST_NOW.to_date]], ReminderFlow.new.due_batches
         travel_to(TEST_NOW - 1.minute)
-        assert_empty ReminderFlow.new(db).due_batches
+        assert_empty ReminderFlow.new.due_batches
         travel_to(TEST_NOW)
-        flow = ReminderFlow.new(db)
+        flow = ReminderFlow.new
         flow.run_daily_batch(1, TEST_NOW.to_date)
-        assert_empty ReminderFlow.new(db).due_batches
-        assert_equal 0, ReminderFlow.new(db).run_daily_batch(1, TEST_NOW.to_date)
+        assert_empty ReminderFlow.new.due_batches
+        assert_equal 0, ReminderFlow.new.run_daily_batch(1, TEST_NOW.to_date)
 
         travel_to(TEST_NOW + 1.day)
-        assert_equal [[1, TEST_NOW.to_date + 1]], ReminderFlow.new(db).due_batches
-        assert_operator ReminderFlow.new(db).run_daily_batch(1, TEST_NOW.to_date + 1), :>, 0
+        assert_equal [[1, TEST_NOW.to_date + 1]], ReminderFlow.new.due_batches
+        assert_operator ReminderFlow.new.run_daily_batch(1, TEST_NOW.to_date + 1), :>, 0
       end
     end
   end
@@ -170,7 +170,7 @@ class FlowTest < Minitest::Test
   def test_import_grants_new_contacts_without_restoring_revoked_channels
     Database.open do |db|
       rollback_fixture(db) do
-        flow = ReminderFlow.new(db)
+        flow = ReminderFlow.new
         patient_id = 990124
         snapshot = PmsReplica.read
         snapshot.fetch("patients") << {
@@ -183,7 +183,7 @@ class FlowTest < Minitest::Test
         }
 
         with_replica(snapshot) do
-          flow.import_snapshot
+          PmsSnapshot.new.refresh
           permission = ContactPermission.find_by!(patient_id: patient_id, clinic_id: 1)
           assert permission.sms
           assert permission.email
@@ -197,7 +197,7 @@ class FlowTest < Minitest::Test
             visit: visit, text: "STOP", receipt: receipt, request_key: "new-contact-stop"
           )
           permission.update!(email: false)
-          flow.import_snapshot
+          PmsSnapshot.new.refresh
           refute permission.reload.email, "A refresh must preserve an explicit channel revocation."
           assert OptOut.exists?(clinic_id: 1, destination: receipt.destination)
           loaded = flow.load_visits(1, ids: [visit.id]).sole
@@ -213,10 +213,10 @@ class FlowTest < Minitest::Test
   def test_invalid_timezone_holds_sends_and_dst_wall_times_are_rejected
     Database.open do |db|
       rollback_fixture(db) do
-        flow = ReminderFlow.new(db)
+        flow = ReminderFlow.new
         assert_nil Visit.clinic_wall_time_to_utc(Time.utc(2026, 11, 1, 1, 30), "America/Chicago")
         assert_nil Visit.clinic_wall_time_to_utc(Time.utc(2026, 3, 8, 2, 30), "America/Chicago")
-        flow.execute_sql_rows("UPDATE desk.clinic_settings SET timezone='America/Unmapped' WHERE clinic_id=1")
+        db.rows("UPDATE desk.clinic_settings SET timezone='America/Unmapped' WHERE clinic_id=1")
         assert_equal 0, flow.run(1)
         visit = flow.load_visits(1).find { |item| item["appointment_id"] == 123 }
         assert_equal "Appointment time needs review.", flow.contact_policy.hold(visit)
@@ -229,19 +229,19 @@ class FlowTest < Minitest::Test
     open_desk
     kelly = visits.find { |visit| visit["appointment_id"] == 123 }
     before = Database.open do |db|
-      flow = ReminderFlow.new(db)
-      flow.execute_sql_rows("UPDATE desk.source_sync SET last_synced_at=clock_timestamp()-interval '6 minutes'")
-      assert flow.sync_status["stale"]
-      refute flow.sync_status.key?("demo_now")
+      flow = ReminderFlow.new
+      db.rows("UPDATE desk.source_sync SET last_synced_at=clock_timestamp()-interval '6 minutes'")
+      assert SourceSync.status["stale"]
+      refute SourceSync.status.key?("demo_now")
       assert_equal 0, db.transaction { flow.run(1) }
-      flow.sync_status.fetch("last_synced_at")
+      SourceSync.status.fetch("last_synced_at")
     end
     unavailable_source = URI(source_url)
     unavailable_source.path += "_unavailable"
     ENV["PMS_READER_URL"] = unavailable_source.to_s
     error = assert_raises(ReminderFlow::Conflict) { run_reminders }
     assert_match(/PMS snapshot unavailable/, error.message)
-    assert_equal before, Database.open { |db| ReminderFlow.new(db).sync_status.fetch("last_synced_at") }
+    assert_equal before, SourceSync.status.fetch("last_synced_at")
     assert_equal "Reply sent to Needs attention.", send_reply(kelly, "YES", "SMS")["message"]
     refute visits.find { |visit| visit["appointment_id"] == 123 }.fetch("confirmed_at")
   ensure
@@ -261,15 +261,15 @@ class FlowTest < Minitest::Test
         SQL
         at = ->(time) do
           travel_to(Time.parse(time))
-          ReminderFlow.new(db)
+          ReminderFlow.new
         end
         assert_equal 0, at.call("2026-11-05 09:59-06").run(991)
         assert_equal 0, at.call("2026-11-05 18:00-06").run(991)
         assert_equal 0, at.call("2026-11-06 09:00-06").run(991)
         flow = at.call("2026-11-06 10:00-06")
-        flow.execute_sql_rows("UPDATE desk.demo SET fail_next=true WHERE id=1")
+        db.rows("UPDATE desk.demo SET fail_next=true WHERE id=1")
         assert_equal 2, flow.run(991)
-        attempts = flow.execute_sql_rows(<<~SQL)
+        attempts = db.rows(<<~SQL)
           SELECT m.id,m.channel,m.destination,m.sender,m.recipient_id,m.status,i.visit_id,i.purpose
           FROM desk.messages m JOIN desk.message_items i ON i.message_id=m.id
           WHERE m.clinic_id=991 ORDER BY m.id
@@ -280,15 +280,15 @@ class FlowTest < Minitest::Test
         receipt = attempts.last
         before_window = at.call("2026-11-10 11:59-06")
         before_window.run(991)
-        assert_nil before_window.execute_sql_first_row("SELECT id FROM desk.issues WHERE visit_id=$1 AND code='no_response'", visit["id"])
+        assert_nil db.first_row("SELECT id FROM desk.issues WHERE visit_id=$1 AND code='no_response'", visit["id"])
         flow = at.call("2026-11-10 12:00-06")
         flow.run(991)
-        assert flow.execute_sql_first_row("SELECT id FROM desk.issues WHERE visit_id=$1 AND code='no_response' AND resolved_at IS NULL", visit["id"])
+        assert db.first_row("SELECT id FROM desk.issues WHERE visit_id=$1 AND code='no_response' AND resolved_at IS NULL", visit["id"])
         assert_equal "Appointment confirmed.", ReceiveReply.new(now: flow.now).reply(visit: visit, text: "YES", receipt: Message.find(receipt.fetch("id")), request_key: SecureRandom.hex(16))
-        assert_equal "resolved", flow.execute_sql_first_row("SELECT state FROM desk.cases WHERE clinic_id=991").fetch("state")
+        assert_equal "resolved", db.first_row("SELECT state FROM desk.cases WHERE clinic_id=991").fetch("state")
         assert_equal 0, at.call("2026-11-11 09:59-06").run(991)
         assert_equal 1, at.call("2026-11-11 10:00-06").run(991)
-        assert_equal "courtesy", flow.execute_sql_first_row("SELECT purpose FROM desk.message_items WHERE visit_id=$1 ORDER BY message_id DESC LIMIT 1", visit["id"]).fetch("purpose")
+        assert_equal "courtesy", db.first_row("SELECT purpose FROM desk.message_items WHERE visit_id=$1 ORDER BY message_id DESC LIMIT 1", visit["id"]).fetch("purpose")
       end
     end
   end
@@ -318,16 +318,16 @@ class FlowTest < Minitest::Test
     Database.open do |db|
       ApplicationRecord.connection.begin_transaction
       ApplicationRecord.connection.materialize_transactions
-      flow = ReminderFlow.new(db)
-      flow.execute_sql_rows("UPDATE pms.patients SET wireless_phone=$1 WHERE id=103", "Old number: 512-555-0103")
-      flow.execute_sql_rows(<<~SQL)
+      flow = ReminderFlow.new
+      db.rows("UPDATE pms.patients SET wireless_phone=$1 WHERE id=103", "Old number: 512-555-0103")
+      db.rows(<<~SQL)
         DELETE FROM desk.message_items i USING desk.visits v
         WHERE i.visit_id=v.id AND v.appointment_id=103
       SQL
 
       flow.run(1)
 
-      attempts = flow.execute_sql_rows(<<~SQL)
+      attempts = db.rows(<<~SQL)
         SELECT DISTINCT m.channel,m.destination FROM desk.messages m
         JOIN desk.message_items i ON i.message_id=m.id JOIN desk.visits v ON v.id=i.visit_id
         WHERE v.appointment_id=103
@@ -341,7 +341,7 @@ class FlowTest < Minitest::Test
   def test_concurrent_runs_do_not_duplicate_delivery
     travel_to(TEST_NOW + 24.hours)
     results = 2.times.map do
-      Thread.new { Database.open { |db| db.transaction { ReminderFlow.new(db).run(1) } } }
+      Thread.new { Rails.application.executor.wrap { ReminderFlow.new.run(1) } }
     end.map(&:value).sort
     assert_equal 0, results.first
     assert_operator results.last, :>, 0
@@ -382,7 +382,7 @@ class FlowTest < Minitest::Test
     Database.open do |db|
       db.exec("UPDATE pms.appointments SET updated_at=updated_at+interval '1 minute',length_minutes=45 WHERE id=123")
     end
-    Database.open { |db| db.transaction { ReminderFlow.new(db).reconcile_appointments(1) } }
+    Database.open { |db| db.transaction { ReconcileAppointments.new(now: Time.current).for_clinic(1) } }
     assert visits.find { |visit| visit["appointment_id"] == 123 }["confirmed_at"]
   end
 
@@ -445,8 +445,7 @@ class FlowTest < Minitest::Test
 
   def test_historical_no_replies_are_visible_without_reopening_follow_ups
     counts, sample = Database.open do |db|
-      flow = ReminderFlow.new(db)
-      counts = flow.execute_sql_first_row(<<~SQL)
+      counts = db.first_row(<<~SQL)
         SELECT count(DISTINCT v.id) AS reminded,
           count(DISTINCT v.id) FILTER (WHERE e.kind='reply' AND e.body ~* '^no\\M') AS replied_no
         FROM desk.message_items i JOIN desk.visits v ON v.id=i.visit_id
@@ -454,7 +453,7 @@ class FlowTest < Minitest::Test
         LEFT JOIN desk.events e ON e.message_id=m.id
         WHERE v.clinic_id=1 AND v.start_at>='2026-10-01' AND v.start_at<'2026-11-01'
       SQL
-      sample = flow.execute_sql_first_row(<<~SQL)
+      sample = db.first_row(<<~SQL)
         SELECT v.appointment_id,v.start_at::date AS day,e.case_id,e.body,a.status,CASE a.status WHEN 'broken' THEN 'rescheduled' ELSE 'canceled' END AS outcome
         FROM desk.events e JOIN desk.visits v ON v.id=e.visit_id
         JOIN pms.appointments a ON a.id=v.appointment_id
@@ -488,13 +487,13 @@ class FlowTest < Minitest::Test
     send_reply(noah, "Please call me.", "Email")
     Database.open do |db|
       db.transaction do
-        flow = ReminderFlow.new(db)
+        flow = ReminderFlow.new
         db.exec(<<~SQL)
           INSERT INTO pms.appointments(id,patient_id,clinic_id,start_at,status)
           SELECT 990102,patient_id,clinic_id,start_at+interval '3 days',status
           FROM pms.appointments WHERE id=102;
         SQL
-        flow.reconcile_appointments(1)
+        ReconcileAppointments.new(now: flow.now).for_clinic(1)
         future = flow.load_visits(1).find { |visit| visit["appointment_id"] == 990102 }
         flow.follow_ups.issue(future, "no_response", "Confirmation needed for the upcoming visit.")
         db.exec(<<~SQL)
@@ -504,7 +503,7 @@ class FlowTest < Minitest::Test
       end
     end
     travel_to(TEST_NOW + 50.hours)
-    Database.open { |db| db.transaction { ReminderFlow.new(db).run(1, send_reminders: false) } }
+    Database.open { |db| db.transaction { ReminderFlow.new.run(1, send_reminders: false) } }
     get "/api/board?clinic=1"
     cases = json.fetch("cases")
     assert_equal "resolved", cases.find { |entry| entry["name"] == "Demo Patient #103" }.fetch("state")
@@ -569,12 +568,12 @@ class FlowTest < Minitest::Test
     Database.open do |db|
       db.transaction do
         travel_to(TEST_NOW + 24.hours)
-        flow = ReminderFlow.new(db)
-        visit_id = flow.execute_sql_first_row("SELECT id FROM desk.visits WHERE appointment_id=$1 AND current", alex["appointment_id"]).fetch("id")
-        before = flow.execute_sql_first_row("SELECT count(*) n FROM desk.message_items WHERE visit_id=$1", visit_id)
+        flow = ReminderFlow.new
+        visit_id = db.first_row("SELECT id FROM desk.visits WHERE appointment_id=$1 AND current", alex["appointment_id"]).fetch("id")
+        before = db.first_row("SELECT count(*) n FROM desk.message_items WHERE visit_id=$1", visit_id)
         flow.run(1)
-        assert_equal before, flow.execute_sql_first_row("SELECT count(*) n FROM desk.message_items WHERE visit_id=$1", visit_id)
-        assert_equal "scheduled", flow.execute_sql_first_row("SELECT status FROM pms.appointments WHERE id=106").fetch("status")
+        assert_equal before, db.first_row("SELECT count(*) n FROM desk.message_items WHERE visit_id=$1", visit_id)
+        assert_equal "scheduled", db.first_row("SELECT status FROM pms.appointments WHERE id=106").fetch("status")
       end
     end
     assert_equal "Reply sent to Needs attention.", send_reply(alex, "YES", "SMS")["message"]
@@ -606,18 +605,18 @@ class FlowTest < Minitest::Test
     clone = snapshot.fetch("appointments").find { |row| row["clinic_id"] == 1 && row["status"] == "scheduled" }
       .merge("id" => 990_201, "start_at" => "2026-11-20T12:00:00")
     with_replica(snapshot.merge("appointments" => snapshot.fetch("appointments") + [clone])) do
-      Database.open { |db| db.transaction { ReminderFlow.new(db).import_snapshot } }
+      PmsSnapshot.new.refresh
     end
-    november = ->(db) { OperationsQuery.call(ReminderFlow.new(db))[:rows].find { |row| row["clinic_id"] == 1 && row["outcome_month"] == "2026-11" } }
-    rescheduled_before = Database.open { |db| november.call(db).fetch("rescheduled") }
+    november = -> { OperationsQuery.call[:rows].find { |row| row["clinic_id"] == 1 && row["outcome_month"] == "2026-11" } }
+    rescheduled_before = november.call.fetch("rescheduled")
     with_replica(snapshot) do
-      Database.open { |db| db.transaction { ReminderFlow.new(db).import_snapshot } }
+      PmsSnapshot.new.refresh
     end
     Database.open do |db|
       status = db.exec_params("SELECT status FROM pms.appointments WHERE id=$1", [990_201]).first.fetch("status")
       assert_equal "missing", status
       assert_equal "unknown", Appointment.find(990_201).outcome
-      assert_equal rescheduled_before, november.call(db).fetch("rescheduled")
+      assert_equal rescheduled_before, november.call.fetch("rescheduled")
     end
   end
 end

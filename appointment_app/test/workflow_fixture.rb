@@ -15,8 +15,8 @@ ReminderFlow::FakeSender.prepend(TestDeliveryFailure)
 
 # Prepared records for tests that exercise workflows with existing history.
 class WorkflowFixture
-  def self.load(db, now: Time.current)
-    new(db, now).load
+  def self.load(now: Time.current)
+    new(now).load
   end
 
   def self.clear
@@ -26,8 +26,7 @@ class WorkflowFixture
      DemoState, SourceSync, Appointment, Patient, Clinic].each(&:delete_all)
   end
 
-  def initialize(db, now)
-    @db = db
+  def initialize(now)
     @now = now
     @contacts = ContactPolicy.new(now)
     @templates = MessageTemplates.new
@@ -50,7 +49,7 @@ class WorkflowFixture
     seed_incoming_reviews
     seed_resolved_confirmation
     seed_stop_reply
-    ReminderFlow.new(@db, now: @now).run(1, send_reminders: false)
+    ReminderFlow.new(now: @now).run(1, send_reminders: false)
   end
 
   private

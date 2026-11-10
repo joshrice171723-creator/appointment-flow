@@ -1,12 +1,12 @@
 class CaseDetailQuery
-  def self.call(flow, entry, staff, clinic)
+  def self.call(entry, staff, clinic, now: Time.current)
     case_fields = entry.attributes.merge("owner" => entry.owner&.name)
     if entry.state == "resolved"
-      case_fields["resolution"] = flow.follow_ups.resolutions(clinic.id, case_id: entry.id)[entry.id]
+      case_fields["resolution"] = FollowUpResolutionsQuery.call(clinic.id, case_id: entry.id)[entry.id]
     end
     patient = ContactProfilesQuery.call(clinic.id, patient_id: entry.patient_id).first
     if patient
-      contact = flow.contact_policy.recipient(
+      contact = ContactPolicy.new(now).recipient(
         patient: patient, permission: patient.contact_permission_for(clinic.id), timezone: clinic.setting.timezone
       )
       phone_on_file = contact ? contact.phone_on_file : patient.wireless_phone
@@ -38,7 +38,7 @@ class CaseDetailQuery
     end
     {
       case: case_fields, staff: staff.attributes, clinic: ClinicSerializer.as_json(clinic), person: person,
-      history: history, visits: visits, sync_status: flow.sync_status, issues: issues
+      history: history, visits: visits, sync_status: SourceSync.status, issues: issues
     }
   end
 end

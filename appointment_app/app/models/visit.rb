@@ -24,6 +24,8 @@ class Visit < ApplicationRecord
   scope :for_patient, ->(id) { where(patient_id: id) }
   scope :within_window, ->(first, last) { where(start_at: first...last) }
   scope :chronological, -> { order(:start_at, :id) }
+  scope :with_messaging_context, -> { joins(:clinic, :clinic_setting).with_context }
+  scope :with_pending_pms_change, -> { where(id: ActivityEvent.pms_change.select(:visit_id)) }
 
   def matches_appointment?(source)
     source && patient_id == source.patient_id && clinic_id == source.clinic_id && start_at == source.start_at
@@ -67,7 +69,7 @@ class Visit < ApplicationRecord
   end
 
   def pending_pms_change?
-    events.where(kind: %w[rescheduled canceled]).exists?
+    events.pms_change.exists?
   end
 
   def current_reply_target?(now:)

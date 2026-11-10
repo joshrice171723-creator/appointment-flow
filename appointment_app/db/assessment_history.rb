@@ -6,8 +6,7 @@ class AssessmentHistory
   OUTCOMES = { "complete" => "confirmed", "broken" => "rescheduled", "unscheduled" => "canceled" }.freeze
   REVIEW_CODES = %w[patient ambiguous_reply].freeze
 
-  def initialize(db, launch:, now:)
-    @db = db
+  def initialize(launch:, now:)
     @launch = launch
     @now = now
   end
@@ -41,12 +40,13 @@ class AssessmentHistory
 
     (@launch...end_day).each do |day|
       at = zone.local(day.year, day.month, day.day, ReminderSchedule::REMINDER_HOUR)
-      flow = ReminderFlow.new(@db, now: at)
+      flow = ReminderFlow.new(now: at)
       last_due_day = day + ReminderSchedule::INITIAL_DAYS_BEFORE
       new_days = day == @launch ? (@launch..last_due_day) : [last_due_day]
+      reconciliation = ReconcileAppointments.new(now: at)
       new_days.each do |due_day|
         appointments_by_day.fetch(due_day, []).each do |appointment|
-          flow.reconcile_appointment(appointment, clinic_id: clinic_id)
+          reconciliation.reconcile_appointment(appointment, clinic_id: clinic_id)
         end
       end
 
@@ -54,8 +54,7 @@ class AssessmentHistory
         appointments_by_day.fetch(due_day, []).map(&:id)
       end
       visits = Visit.current.for_clinic(clinic_id).where(appointment_id: upcoming_ids).chronological.with_context.to_a
-      flow.reminder_sender.call(visits: visits, clinic_id: clinic_id,
-        pending_change_ids: flow.pending_pms_changes(clinic_id), send_reminders: true)
+      flow.reminder_sender.call(visits: visits, clinic_id: clinic_id, send_reminders: true)
       reply_to_reminders(visits, final_statuses, at)
       resolve_reply_work(visits, final_statuses, staff, at + 90.minutes)
 
@@ -63,7 +62,7 @@ class AssessmentHistory
         appointment.status = final_statuses.fetch(appointment.id)
         Appointment.where(id: appointment.id).update_all(status: appointment.status)
         recorded_at = appointment.updated_at && Visit.clinic_wall_time_to_utc(appointment.updated_at, setting.timezone)
-        ReminderFlow.new(@db, now: recorded_at || at + 8.hours).reconcile_appointment(appointment, clinic_id: clinic_id)
+        ReconcileAppointments.new(now: recorded_at || at + 8.hours).reconcile_appointment(appointment, clinic_id: clinic_id)
       end
     end
   end
@@ -117,8 +116,8 @@ class AssessmentHistory
   end
 
   def record_action(follow_up, staff, at, outcome, issue_id: nil, note: nil)
-    result = RecordFollowUp.call(now: at, follow_up: follow_up.reload, staff_id: staff.id,
-      staff_name: staff.name, version: follow_up.version, outcome: outcome, issue_id: issue_id, note: note)
+    action = RecordFollowUp.new(outcome: outcome, version: follow_up.reload.version, issue_id: issue_id, note: note)
+    result = action.record(follow_up: follow_up, staff: staff, now: at)
     raise ReminderFlow::Conflict, result.fetch(:error) if result.key?(:error)
   end
 end

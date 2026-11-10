@@ -38,9 +38,7 @@ end
 ENV.delete("CLINIC_SETUP_FILE")
 ENV.delete("ASSESSMENT_REMINDERS_START")
 load Rails.root.join("bin/setup.rb")
-Database.open do |db|
-  db.transaction { WorkflowFixture.load(db, now: TEST_NOW) }
-end
+ApplicationRecord.transaction { WorkflowFixture.load(now: TEST_NOW) }
 
 class Minitest::Test
   include ActiveSupport::Testing::TimeHelpers
@@ -62,7 +60,6 @@ class Minitest::Test
           Minitest::Test.demo_fixture_rows.each do |model, rows|
             model.insert_all!(rows.map(&:dup)) unless rows.empty?
           end
-          SourceSync.where(id: 1).update_all(last_synced_at: Arel.sql("clock_timestamp()"))
         end
       end
       Minitest::Test.demo_fixture_dirty = false
@@ -76,8 +73,9 @@ class Minitest::Test
       @demo_fixture_pool = ApplicationRecord.connection_pool
       @demo_fixture_pool.pin_connection!(true)
       @demo_fixture_pool.lease_connection
-      SourceSync.where(id: 1).update_all(last_synced_at: Arel.sql("clock_timestamp()"))
     end
+    # Each test starts fresh even if earlier tests took longer than the cache lifetime.
+    SourceSync.where(id: 1).update_all(last_synced_at: Arel.sql("clock_timestamp()"))
   end
 
   def with_replica(snapshot)

@@ -9,27 +9,44 @@ class ReceiveReply
     @follow_ups = FollowUpWorkflow.new(now: now)
   end
 
-  def reply(visit:, text:, receipt:, request_key:)
-    validate_input!(text, request_key)
+  def reply_to_receipt(receipt:, text:, request_key:)
+    ApplicationRecord.uncached do
+      ApplicationRecord.transaction do
+        Database.lock_clinic(receipt.clinic_id)
+        current_receipt = Message.sent.find_by(id: receipt.id, clinic_id: receipt.clinic_id, token: receipt.token)
+        visit_id = current_receipt&.items&.order(:visit_id)&.pick(:visit_id)
+        visit = Visit.for_clinic(receipt.clinic_id).with_messaging_context.find_by(id: visit_id) if visit_id
+        unless visit&.patient
+          raise ReminderFlow::Conflict, "Open the appropriate workspace first."
+        end
 
+        record_once(visit: visit, text: text, receipt: current_receipt, request_key: request_key)
+      end
+    end
+  end
+
+  # Assessment replay already has the visit matched to its synthetic receipt.
+  def reply(visit:, text:, receipt:, request_key:)
     ApplicationRecord.transaction do
       Database.lock_clinic(visit.clinic_id)
-      Database.lock_request(request_key)
-      if ActivityEvent.exists?(request_key: request_key)
-        "Reply already recorded."
-      else
-        process(visit, text: text, receipt: receipt, request_key: request_key)
-      end
+      record_once(visit: visit, text: text, receipt: receipt, request_key: request_key)
     end
   end
 
   private
 
+  def record_once(visit:, text:, receipt:, request_key:)
+    validate_input!(text, request_key)
+    Database.lock_request(request_key)
+    return "Reply already recorded." if ActivityEvent.exists?(request_key: request_key)
+
+    process(visit, text: text, receipt: receipt, request_key: request_key)
+  end
+
   def validate_input!(text, request_key)
     unless text.present? && text.length <= MAX_REPLY_LENGTH && request_key.present? && request_key.length <= MAX_REQUEST_KEY_LENGTH
       raise ReminderFlow::Conflict, "Enter a reply of up to 1,000 characters."
     end
-
   end
 
   def process(visit, text:, receipt:, request_key:)

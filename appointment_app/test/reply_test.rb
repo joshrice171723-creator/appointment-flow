@@ -16,8 +16,8 @@ class ReplyTest < Minitest::Test
         add_appointment(id: APPOINTMENT_ID, patient_id: PATIENT_ID, at: APPOINTMENT_AT)
         SourceSync.upsert_all([{ id: 1, last_synced_at: Arel.sql("clock_timestamp()") }])
         DemoState.where(id: 1).update_all(fail_next: false)
-        flow = ReminderFlow.new(db)
-        flow.reconcile_appointments(CLINIC_ID)
+        flow = ReminderFlow.new
+        ReconcileAppointments.new(now: flow.now).for_clinic(CLINIC_ID)
         visit = flow.load_visits(CLINIC_ID).sole
         receipt = send_sms(flow, visit)
 
@@ -76,7 +76,7 @@ class ReplyTest < Minitest::Test
       other_patient_id = PATIENT_ID + 1
       add_patient(id: other_patient_id, phone: PHONE)
       add_appointment(id: APPOINTMENT_ID + 1, patient_id: other_patient_id, at: APPOINTMENT_AT + 1.hour)
-      flow.reconcile_appointments(CLINIC_ID)
+      ReconcileAppointments.new(now: flow.now).for_clinic(CLINIC_ID)
 
       assert_equal "Reply sent to Needs attention.", ReceiveReply.new(now: flow.now).reply(
         visit: visit, text: "YES", receipt: receipt, request_key: "shared-number"
@@ -89,7 +89,7 @@ class ReplyTest < Minitest::Test
   def test_two_sent_visits_in_one_sms_conversation_require_matching_review
     with_reply_fixture do |flow, first_visit, first_receipt|
       add_appointment(id: APPOINTMENT_ID + 1, patient_id: PATIENT_ID, at: APPOINTMENT_AT + 1.day)
-      flow.reconcile_appointments(CLINIC_ID)
+      ReconcileAppointments.new(now: flow.now).for_clinic(CLINIC_ID)
       second_visit = flow.load_visits(CLINIC_ID).find { |visit| visit.appointment_id == APPOINTMENT_ID + 1 }
       second_receipt = send_sms(flow, second_visit)
 

@@ -5,89 +5,28 @@ class ReminderFlow
   class Conflict < StandardError; end
 
   class FakeSender
-    def deliver(db, channel:, destination:, body:, key:)
+    def deliver(channel:, destination:, body:, key:)
       ["sent", "fake-#{key}"]
     end
   end
 
-  def initialize(db, sender: FakeSender.new, now: nil)
-    @db = db
+  def initialize(sender: FakeSender.new, now: nil)
     @sender = sender
     @now = now
-  end
-
-  def execute_sql_rows(sql, *args)
-    @db.exec_params(sql, args).to_a
-  end
-
-  def execute_sql_first_row(sql, *args)
-    execute_sql_rows(sql, *args).first
   end
 
   def now
     @now ||= Time.current
   end
 
-  def sync_status
-    SourceSync.status
-  end
-
-  def lock(clinic_id)
-    Database.lock_clinic(clinic_id)
-  end
-
-  def lock_snapshot
-    Database.lock_snapshot
-  end
-
-  def import_snapshot
-    PmsSnapshot.new(@db).refresh
-  end
-
-  def refresh_snapshot_if_stale
-    return unless sync_status["stale"]
-
-    lock_snapshot
-    import_snapshot if sync_status["stale"]
-  end
-
-  # Call inside the app transaction that also records the staff action or batch.
-  def reconcile_appointments(clinic_id)
-    lock(clinic_id)
-    follow_ups.resolve_finished_follow_ups(clinic_id)
-    Appointment.needing_reconciliation(clinic_id, now: now).each do |appointment|
-      reconcile_appointment(appointment, clinic_id: clinic_id)
-    end
-    nil
-  end
-
-  # The caller holds the clinic lock or the exclusive snapshot lock.
-  def reconcile_appointment(appointment, clinic_id:)
-    Database.lock_appointment(appointment.id)
-    previous_visit = Visit.current.find_by(appointment_id: appointment.id)
-    revision = appointment.confirmation_revision
-
-    if previous_visit && (previous_visit.revision != revision || appointment.status != "scheduled")
-      previous_visit.update!(current: false)
-      follow_ups.close_visit_follow_ups(previous_visit, "The PMS changed or removed this appointment time.")
-      previous_visit = nil
-    end
-    return if previous_visit || appointment.status != "scheduled" || appointment.clinic_id != clinic_id
-
-    Visit.create!(
-      appointment_id: appointment.id, patient_id: appointment.patient_id,
-      clinic_id: clinic_id, revision: revision, start_at: appointment.start_at
-    )
-  end
-
   def load_visits(clinic, current: true, ids: nil, patient_id: nil, days: nil)
-    records = Visit.for_clinic(clinic).joins(:clinic, :clinic_setting)
+    records = Visit.for_clinic(clinic).with_messaging_context
     records = records.current if current
     records = records.where(id: ids) unless ids.nil?
     records = records.for_patient(patient_id) unless patient_id.nil?
     records = records.within_window(days.begin, days.end) if days
 
-    records.chronological.with_context.to_a
+    records.chronological.to_a
   end
 
   def contact_policy
@@ -104,14 +43,9 @@ class ReminderFlow
 
   def reminder_sender
     @reminder_sender ||= ReminderSender.new(
-      db: @db, transport: @sender, now: now, contact_policy: contact_policy,
+      transport: @sender, now: now, contact_policy: contact_policy,
       message_templates: message_templates, follow_ups: follow_ups
     )
-  end
-
-  def pending_pms_changes(clinic)
-    current_visits = Visit.current.for_clinic(clinic).select(:id)
-    ActivityEvent.where(visit_id: current_visits, kind: %w[rescheduled canceled]).pluck(:visit_id).to_set
   end
 
   def due_batches
@@ -128,31 +62,34 @@ class ReminderFlow
 
   # The daily marker and all fake deliveries succeed or roll back together.
   def run_daily_batch(clinic_id, day)
-    @db.transaction do
-      lock(clinic_id)
+    ApplicationRecord.transaction do
+      Database.lock_clinic(clinic_id)
       settings = ClinicSetting.where(clinic_id: clinic_id)
       due = settings.where(last_reminder_on: nil).or(settings.where(last_reminder_on: ...day))
       next 0 if due.update_all(last_reminder_on: day).zero?
 
-      count = run(clinic_id)
-      raise Conflict, "Refresh the PMS before running reminders." if sync_status["stale"]
+      count = process_clinic(clinic_id, send_reminders: true)
+      raise Conflict, "Refresh the PMS before running reminders." if SourceSync.status["stale"]
 
       count
     end
   end
 
   def run(clinic_id, send_reminders: true)
-    @db.transaction do
-      reconcile_appointments(clinic_id)
-      today = now.utc.to_date
-      current_visits = load_visits(clinic_id, days: (today - REMINDER_LOOKBACK_DAYS)...(today + REMINDER_LOOKAHEAD_DAYS))
-      next 0 if current_visits.empty? || sync_status["stale"]
-
-      reminder_sender.call(
-        visits: current_visits, clinic_id: clinic_id,
-        pending_change_ids: pending_pms_changes(clinic_id), send_reminders: send_reminders
-      )
+    ApplicationRecord.transaction do
+      Database.lock_clinic(clinic_id)
+      process_clinic(clinic_id, send_reminders: send_reminders)
     end
   end
 
+  private
+
+  def process_clinic(clinic_id, send_reminders:)
+    ReconcileAppointments.new(now: now).for_clinic(clinic_id)
+    today = now.utc.to_date
+    current_visits = load_visits(clinic_id, days: (today - REMINDER_LOOKBACK_DAYS)...(today + REMINDER_LOOKAHEAD_DAYS))
+    return 0 if current_visits.empty? || SourceSync.status["stale"]
+
+    reminder_sender.call(visits: current_visits, clinic_id: clinic_id, send_reminders: send_reminders)
+  end
 end

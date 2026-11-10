@@ -17,7 +17,7 @@ class SeedTest < Minitest::Test
         WorkflowFixture.clear
         load Rails.root.join("db/seeds.rb")
 
-        report = OperationsQuery.call(ReminderFlow.new(db, now: TEST_NOW))
+        report = OperationsQuery.call(now: TEST_NOW)
         october = report.fetch(:rows).find { |row| row["outcome_month"] == "2026-10" && row["clinic_id"] == 1 }
         assert_operator october.fetch("messages_sent"), :>, october.fetch("messaged")
         assert_operator october.fetch("replied"), :>, october.fetch("patient_confirmed")
@@ -71,7 +71,6 @@ class SeedTest < Minitest::Test
   def test_seeded_opt_out_has_a_stop_reply_and_keeps_email_available
     Database.open do |db|
       db.transaction do
-        flow = ReminderFlow.new(db)
         permissions = ContactPermission.where(clinic_id: 1)
         assert_empty permissions.where(sms: false).or(permissions.where(email: false))
         opt_out = OptOut.sole
@@ -104,19 +103,18 @@ class SeedTest < Minitest::Test
     abort "Use a disposable app database ending in _test." unless URI(ENV.fetch("DENTAL_DATABASE_URL")).path.end_with?("_test")
     Database.open do |db|
       db.transaction do
-        flow = ReminderFlow.new(db)
         assert_equal [
           [102, "NO"],
           [101162, "Maybe? Which visit is this for?"],
           [101167, "Yes, but call me."]
-        ], flow.execute_sql_rows(<<~SQL).map { |row| row.values_at("appointment_id", "body") }
+        ], db.rows(<<~SQL).map { |row| row.values_at("appointment_id", "body") }
           SELECT v.appointment_id,e.body FROM desk.cases k
           JOIN desk.issues i ON i.case_id=k.id AND i.code='patient' AND i.resolved_at IS NULL
           JOIN desk.visits v ON v.id=i.visit_id AND v.current AND v.confirmed_at IS NULL
           JOIN desk.events e ON e.case_id=k.id AND e.visit_id=v.id AND e.kind='reply'
           WHERE k.state='attention' ORDER BY v.appointment_id
         SQL
-        missing = flow.execute_sql_first_row(<<~SQL).fetch("count")
+        missing = db.first_row(<<~SQL).fetch("count")
           SELECT count(*) FROM desk.events e JOIN desk.visits v ON v.id=e.visit_id
           WHERE e.actor='Patient' AND e.kind='reply' AND v.start_at<'2026-11-05'
             AND (e.case_id IS NULL OR NOT EXISTS (
@@ -124,18 +122,18 @@ class SeedTest < Minitest::Test
             ))
         SQL
         assert_equal 0, missing
-        assert_operator 10, :<, flow.execute_sql_first_row("SELECT count(*) FROM desk.cases WHERE state='resolved'").fetch("count")
-        assert_operator 10, :<, flow.execute_sql_first_row("SELECT count(*) FROM desk.issues WHERE resolved_at IS NOT NULL").fetch("count")
-        assert_equal 0, flow.execute_sql_first_row("SELECT count(*) FROM desk.messages WHERE clinic_id=5").fetch("count")
-        assert_equal [7, 6], flow.execute_sql_rows(<<~SQL).map { |row| row.fetch("days_before") }
+        assert_operator 10, :<, db.first_row("SELECT count(*) FROM desk.cases WHERE state='resolved'").fetch("count")
+        assert_operator 10, :<, db.first_row("SELECT count(*) FROM desk.issues WHERE resolved_at IS NOT NULL").fetch("count")
+        assert_equal 0, db.first_row("SELECT count(*) FROM desk.messages WHERE clinic_id=5").fetch("count")
+        assert_equal [7, 6], db.rows(<<~SQL).map { |row| row.fetch("days_before") }
           SELECT v.start_at::date-(m.created_at AT TIME ZONE 'America/Chicago')::date AS days_before
           FROM desk.messages m JOIN desk.message_items i ON i.message_id=m.id
           JOIN desk.visits v ON v.id=i.visit_id WHERE v.appointment_id=102
           ORDER BY m.created_at
         SQL
-        assert_equal 0, flow.execute_sql_first_row("SELECT count(*) FROM desk.clinic_settings WHERE clinic_id=5").fetch("count")
-        assert_equal "America/Phoenix", flow.execute_sql_first_row("SELECT timezone FROM desk.reporting_clinic_zones WHERE clinic_id=5").fetch("timezone")
-        assert_equal 0, flow.execute_sql_first_row(<<~SQL).fetch("count")
+        assert_equal 0, db.first_row("SELECT count(*) FROM desk.clinic_settings WHERE clinic_id=5").fetch("count")
+        assert_equal "America/Phoenix", db.first_row("SELECT timezone FROM desk.reporting_clinic_zones WHERE clinic_id=5").fetch("timezone")
+        assert_equal 0, db.first_row(<<~SQL).fetch("count")
           SELECT count(*) FROM desk.events e JOIN desk.issues i ON i.case_id=e.case_id AND i.visit_id=e.visit_id
           WHERE e.body='Please call me.' AND NOT EXISTS (
             SELECT 1 FROM desk.events handled WHERE handled.case_id=e.case_id AND handled.visit_id=e.visit_id
@@ -149,8 +147,7 @@ class SeedTest < Minitest::Test
   def test_seeded_receipts_fall_inside_the_sending_window
     Database.open do |db|
       db.transaction do
-        flow = ReminderFlow.new(db)
-        outside = flow.execute_sql_first_row(<<~SQL).fetch("count")
+        outside = db.first_row(<<~SQL).fetch("count")
           SELECT count(*) FROM desk.messages m
           JOIN desk.clinic_settings s ON s.clinic_id=m.clinic_id
           WHERE (m.created_at AT TIME ZONE s.timezone)::time < time '10:00'
@@ -169,15 +166,14 @@ class SeedTest < Minitest::Test
     expected_clinic_weeks = [austin_days, phoenix_days].sum { |days| days.map(&:beginning_of_week).uniq.length }
     Database.open do |db|
       db.transaction do
-        flow = ReminderFlow.new(db)
-        days = flow.execute_sql_rows(<<~SQL)
+        days = db.rows(<<~SQL)
           SELECT clinic_id,start_at::date AS day,count(*) AS visits
           FROM pms.appointments GROUP BY clinic_id,day
         SQL
         assert_equal expected_clinic_days, days.length
         assert days.all? { |day| day["visits"] == 5 && !day["day"].sunday? }
 
-        weeks = flow.execute_sql_rows(<<~SQL)
+        weeks = db.rows(<<~SQL)
           SELECT clinic_id,week,count(*) FILTER (WHERE visits=3) AS repeat_patients,
             max(visits) AS max_visits,sum(visits) AS total
           FROM (
@@ -188,7 +184,7 @@ class SeedTest < Minitest::Test
         SQL
         assert_equal expected_clinic_weeks, weeks.length
         assert weeks.all? { |week| week["max_visits"] <= 3 && week["repeat_patients"] == (week["total"] >= 15 ? 1 : 0) }
-        visits_per_patient = flow.execute_sql_first_row(<<~SQL)
+        visits_per_patient = db.first_row(<<~SQL)
           SELECT max(visits) AS maximum FROM (
             SELECT count(*) AS visits FROM pms.appointments GROUP BY patient_id
           ) totals

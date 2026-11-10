@@ -1,18 +1,20 @@
 class AppointmentsQuery
-  def initialize(flow, clinic, date: nil)
-    @flow = flow
+  def initialize(clinic, date: nil, now: Time.current)
     @clinic_id = clinic.id
     @date = date
+    @now = now
+    @contact_policy = ContactPolicy.new(now)
   end
 
   def call
-    visits = @flow.load_visits(@clinic_id)
+    clinic_visits = Visit.current.for_clinic(@clinic_id)
+    visits = clinic_visits.chronological.with_messaging_context.to_a
     @issues = FollowUpIssue.open.for_clinic(@clinic_id).order(:id).group_by(&:visit_id)
-    @pending_changes = @flow.pending_pms_changes(@clinic_id)
+    @pending_changes = clinic_visits.with_pending_pms_change.pluck(:id).to_set
     return calendar_visits(visits) if @date
 
     visits.filter_map do |visit|
-      next if visit.starts_at_utc && visit.starts_at_utc <= @flow.now
+      next if past?(visit)
 
       AppointmentSerializer.new(visit: visit, hold: hold_reason(visit), issues: visible_issues(visit)).as_json
     end
@@ -22,9 +24,14 @@ class AppointmentsQuery
 
   def hold_reason(visit)
     return "Awaiting PMS update. Reminders paused for this time." if @pending_changes.include?(visit.id)
-    return if visit.starts_at_utc && visit.starts_at_utc <= @flow.now
+    return if past?(visit)
 
-    @flow.contact_policy.hold(visit) || ("No automated contact permission." unless visit.sms_permitted? || visit.email_permitted?)
+    @contact_policy.hold(visit) || ("No automated contact permission." unless visit.sms_permitted? || visit.email_permitted?)
+  end
+
+  def past?(visit)
+    starts_at = visit.starts_at_utc
+    starts_at && starts_at <= @now
   end
 
   def visible_issues(visit)
