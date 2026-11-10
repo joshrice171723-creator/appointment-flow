@@ -86,6 +86,10 @@ export default function Operations() {
   const reminderClinics = clinics.filter((clinic) => clinic.messaging_available);
   const detailReady = Boolean(page.data) && (selectedMonth || month === activityMonth);
   const fallbackMonth = !selectedMonth && page.data && month !== activityMonth ? month : '';
+  const detailPending = !detailReady && (page.loading || Boolean(fallbackMonth));
+  const detailClinics = report ? reminderClinics : [
+    { id: 'pending', name: detailPending ? 'Loading clinics…' : 'Clinic unavailable' },
+  ];
 
   useEffect(() => {
     if (fallbackMonth) setSelectedMonth(fallbackMonth);
@@ -104,6 +108,7 @@ export default function Operations() {
       eyebrow={report?.workspace}
       page={page}
       area="ops"
+      renderBeforeLoad
       headingAction={
         months.length > 0 && (
           <div className="period-picker">
@@ -147,82 +152,79 @@ export default function Operations() {
           </dl>
         </section>
       )}
-      <ClinicComparison clinics={clinics} rows={rows} periods={periods} month={month} activityMonth={activityMonth} />
-      {month && !detailReady && page.loading && <p role="status">Loading month details…</p>}
-      {detailReady && contactHolds.length > 0 && (
-        <details className="panel operations-detail">
-          <summary>Contact holds</summary>
-          <p>Each hold appears in its current state. A verification conflict stays open until it clears or the appointment leaves outreach.</p>
-          <div className="table-wrap" role="region" aria-label="Contact holds by reason" tabIndex={0}>
+      {report && <ClinicComparison clinics={clinics} rows={rows} periods={periods} month={month} activityMonth={activityMonth} />}
+      {detailPending && <p className="sr-only" role="status">Loading month details…</p>}
+      <details className="panel operations-detail">
+        <summary>Contact holds</summary>
+        <p>Each hold appears in its current state. A verification conflict stays open until it clears or the appointment leaves outreach.</p>
+        <div className="table-wrap" role="region" aria-label="Contact holds by reason" aria-busy={detailPending} tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Clinic</th>
+                <th scope="col">Reason</th>
+                <th scope="col">Still open</th>
+                <th scope="col">Appointment outcome recorded</th>
+                <th scope="col">Resolved another way</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(!detailReady || !contactHolds.length) && (
+                <tr><td colSpan={5}>{detailPending ? 'Loading contact holds…' : detailReady ? 'No contact holds for this month.' : 'Contact holds unavailable.'}</td></tr>
+              )}
+              {detailReady && contactHolds.map(({ clinic, reason, counts }) => (
+                <tr key={clinic + reason}>
+                  <td>{clinic}</td>
+                  <th scope="row">{contactHoldLabels[reason] || contactHoldLabels.other}</th>
+                  <td>{counts.open}</td>
+                  <td>{counts.appointment_outcome}</td>
+                  <td>{counts.otherwise_resolved}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <details className="panel operations-detail">
+        <summary>Contact and follow-up</summary>
+        <p>Counts cover clinics with reminders configured and include upcoming visits in the selected appointment month.</p>
+        {detailClinics.length === 0 ? <p>No clinics have reminders configured.</p> : (
+          <div className="table-wrap follow-up-counts" role="region" aria-label="Contact and follow-up counts" aria-busy={detailPending} tabIndex={0}>
             <table>
               <thead>
                 <tr>
-                  <th scope="col">Clinic</th>
-                  <th scope="col">Reason</th>
-                  <th scope="col">Still open</th>
-                  <th scope="col">Appointment outcome recorded</th>
-                  <th scope="col">Resolved another way</th>
+                  <th scope="col">Measure</th>
+                  {detailClinics.map((clinic) => <th key={clinic.id} scope="col">{clinic.name}</th>)}
                 </tr>
               </thead>
-              <tbody>
-                {contactHolds.map(({ clinic, reason, counts }) => (
-                  <tr key={clinic + reason}>
-                    <td>{clinic}</td>
-                    <th scope="row">{contactHoldLabels[reason] || contactHoldLabels.other}</th>
-                    <td>{counts.open}</td>
-                    <td>{counts.appointment_outcome}</td>
-                    <td>{counts.otherwise_resolved}</td>
+              {followUpGroups.map(([group, description, measures]) => (
+                <tbody key={group}>
+                  <tr>
+                    <th scope="rowgroup" colSpan={detailClinics.length + 1}>
+                      <div className="follow-up-group-heading">
+                        <h3>{group}</h3>
+                        <CountTooltip group={group} description={description} />
+                      </div>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
+                  {measures.map(([key, label]) => (
+                    <tr key={key}>
+                      <th scope="row">{label}</th>
+                      {detailClinics.map((clinic) => (
+                        <td key={clinic.id}>
+                          {detailReady ? monthRows.find((row) => row.clinic_id === clinic.id)?.follow_up?.[key] ?? '—' : (
+                            <span aria-label={detailPending ? 'Loading' : 'Unavailable'}>{detailPending ? '…' : '—'}</span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
             </table>
           </div>
-        </details>
-      )}
-      {month && (
-        <details className="panel operations-detail">
-          <summary>Contact and follow-up</summary>
-          {detailReady && (
-            <>
-              <p>Counts cover clinics with reminders configured and include upcoming visits in the selected appointment month.</p>
-              {reminderClinics.length === 0 ? <p>No clinics have reminders configured.</p> : (
-                <div className="table-wrap follow-up-counts" role="region" aria-label="Contact and follow-up counts" tabIndex={0}>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th scope="col">Measure</th>
-                        {reminderClinics.map((clinic) => <th key={clinic.id} scope="col">{clinic.name}</th>)}
-                      </tr>
-                    </thead>
-                    {followUpGroups.map(([group, description, measures]) => (
-                      <tbody key={group}>
-                        <tr>
-                          <th scope="rowgroup" colSpan={reminderClinics.length + 1}>
-                            <div className="follow-up-group-heading">
-                              <h3>{group}</h3>
-                              <CountTooltip group={group} description={description} />
-                            </div>
-                          </th>
-                        </tr>
-                        {measures.map(([key, label]) => (
-                          <tr key={key}>
-                            <th scope="row">{label}</th>
-                            {reminderClinics.map((clinic) => (
-                              <td key={clinic.id}>
-                                {monthRows.find((row) => row.clinic_id === clinic.id)?.follow_up?.[key] ?? '—'}
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    ))}
-                  </table>
-                </div>
-              )}
-            </>
-          )}
-        </details>
-      )}
+        )}
+      </details>
     </Frame>
   );
 }

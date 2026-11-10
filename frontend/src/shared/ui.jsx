@@ -41,6 +41,7 @@ export function Frame({
   page,
   clinic,
   area = 'desk',
+  renderBeforeLoad = false,
   children,
 }) {
   const sync = page.data?.sync_status;
@@ -165,7 +166,7 @@ export function Frame({
             </span>
           </div>
         )}
-        {page.lastLoadedData ? children : page.loading && <p role="status">Loading…</p>}
+        {page.lastLoadedData || renderBeforeLoad ? children : page.loading && <p role="status">Loading…</p>}
       </main>
     </div>
   );
