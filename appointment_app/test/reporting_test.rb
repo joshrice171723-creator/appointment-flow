@@ -34,6 +34,23 @@ class ReportingTest < Minitest::Test
     refute row.key?("on_time")
   end
 
+  def test_operations_separates_missing_details_guardian_sends_and_reply_work
+    travel_to(Time.iso8601("2026-11-30T12:00:00-06:00"))
+    Database.open do |db|
+      db.exec("UPDATE pms.patients SET birthdate=NULL, wireless_phone=NULL WHERE id=104")
+    end
+    enter("apex")
+
+    counts = report("2026-11", 1).fetch("follow_up")
+    assert_operator counts.fetch("missing_birthdate"), :>, 0
+    assert_operator counts.fetch("missing_phone"), :>, 0
+    assert_operator counts.fetch("guardian_visits"), :>, 0
+    assert_equal 1, counts.fetch("yes_call_replies")
+    assert_equal 1, counts.fetch("yes_call_with_follow_up")
+    assert_operator counts.fetch("affirmative_review"), :>=, 1
+    assert_operator counts.fetch("total"), :>, counts.fetch("resolved")
+  end
+
   def test_month_to_date_shows_elapsed_visits_without_outcomes
     enter("apex")
     baseline = report("2026-11", 1)

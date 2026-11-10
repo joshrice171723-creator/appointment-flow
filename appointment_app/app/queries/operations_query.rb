@@ -1,5 +1,10 @@
 class OperationsQuery
   COUNTS = %w[total completed canceled rescheduled unknown messaged replied patient_confirmed].freeze
+  FOLLOW_UP_COUNTS = %w[
+    missing_birthdate missing_phone guardian_visits contact no_response delivery
+    patient ambiguous_reply other resolved total decline_replies affirmative_review
+    yes_call_replies yes_call_with_follow_up
+  ].freeze
 
   def self.call(flow)
     new(flow.now).call
@@ -14,7 +19,7 @@ class OperationsQuery
   def call
     outreach_by_revision = message_outreach_by_revision
 
-    Appointment.find_each do |appointment|
+    Appointment.includes(:patient).find_each do |appointment|
       revision = revision_key(record: appointment, appointment_id: appointment.id)
       outreach = outreach_by_revision.delete(revision)
       next unless reportable?(
@@ -26,6 +31,11 @@ class OperationsQuery
       row = row_for(clinic_id: appointment.clinic_id, start_at: appointment.start_at)
       row["total"] += 1
       row[appointment.outcome] += 1
+      if appointment.patient
+        counts = row.fetch("follow_up")
+        counts["missing_birthdate"] += 1 if appointment.patient.birthdate.nil?
+        counts["missing_phone"] += 1 if appointment.patient.wireless_phone.blank?
+      end
       count_outreach(row, outreach) if outreach
     end
 
@@ -37,6 +47,7 @@ class OperationsQuery
       count_outreach(row, outreach)
     end
 
+    count_follow_up_issues
     clinics = @clinics.values.sort_by(&:name).map do |clinic|
       {
         "id" => clinic.id,
@@ -49,7 +60,10 @@ class OperationsQuery
     end
 
     OperationsSerializer.new(
-      rows: rows.map { |row| row.merge("messages_sent" => row.fetch("message_ids").size) },
+      rows: rows.map do |row|
+        row.fetch("reply_events").each_value { |event| count_review_reply(row.fetch("follow_up"), event) }
+        row.merge("messages_sent" => row.fetch("message_ids").size)
+      end,
       clinics: clinics,
       month: @now.utc.to_date.beginning_of_month
     ).as_json
@@ -64,16 +78,54 @@ class OperationsQuery
 
     sent_items.find_each do |item|
       revision = revision_key(record: item.visit, appointment_id: item.visit.appointment_id)
-      outreach = outreach_by_revision[revision] ||= { message_ids: Set.new, replied: false, confirmed: false }
+      outreach = outreach_by_revision[revision] ||= {
+        message_ids: Set.new, reply_events: {}, replied: false, confirmed: false, guardian: false
+      }
       outreach.fetch(:message_ids).add(item.message_id)
+      recipient_id = item.message.recipient_id
+      outreach[:guardian] ||= recipient_id.present? && recipient_id != item.visit.patient_id
       item.message.events.each do |event|
-        next unless event.visit_id == item.visit_id && event.actor == "Patient"
+        next unless event.actor == "Patient"
+
+        if %w[reply ambiguous_reply late_reply].include?(event.kind) &&
+           (event.visit_id.nil? || event.visit_id == item.visit_id)
+          outreach.fetch(:reply_events)[event.id] = event
+        end
+        next unless event.visit_id == item.visit_id
 
         outreach[:replied] = true if %w[confirmation reply].include?(event.kind)
         outreach[:confirmed] = true if event.kind == "confirmation"
       end
     end
     outreach_by_revision
+  end
+
+  def count_follow_up_issues
+    FollowUpIssue.includes(:visit).find_each do |issue|
+      visit = issue.visit
+      next unless reportable?(clinic_id: visit.clinic_id, start_at: visit.start_at)
+
+      counts = row_for(clinic_id: visit.clinic_id, start_at: visit.start_at).fetch("follow_up")
+      category = %w[contact no_response delivery patient ambiguous_reply].include?(issue.code) ? issue.code : "other"
+      counts[category] += 1
+      counts["total"] += 1
+      counts["resolved"] += 1 if issue.resolved_at
+    end
+  end
+
+  def count_review_reply(counts, event)
+    text = event.body.to_s.strip
+    had_follow_up = event.case_id.present? || event.kind == "ambiguous_reply"
+    if had_follow_up && text.match?(/\Ano(?:[!.]*|,\s+i (?:can't|cannot) make it[!.]*)\z/i)
+      counts["decline_replies"] += 1
+    end
+    return unless text.match?(/\A(?:yes|yeah|ya|sí|si)(?:[[:space:][:punct:]]|\z)/i)
+
+    counts["affirmative_review"] += 1 if had_follow_up
+    return unless text.match?(/\b(?:call me|llámame|llamame)\b/i)
+
+    counts["yes_call_replies"] += 1
+    counts["yes_call_with_follow_up"] += 1 if had_follow_up
   end
 
   def revision_key(record:, appointment_id:)
@@ -102,12 +154,16 @@ class OperationsQuery
       "clinic_id" => clinic_id,
       "clinic" => @clinics.fetch(clinic_id).name,
       "outcome_month" => month,
-      "message_ids" => Set.new
+      "message_ids" => Set.new,
+      "reply_events" => {},
+      "follow_up" => FOLLOW_UP_COUNTS.index_with(0)
     )
   end
 
   def count_outreach(row, outreach)
     row.fetch("message_ids").merge(outreach.fetch(:message_ids))
+    row.fetch("reply_events").merge!(outreach.fetch(:reply_events))
+    row.fetch("follow_up")["guardian_visits"] += 1 if outreach.fetch(:guardian)
     row["messaged"] += 1
     row["replied"] += 1 if outreach.fetch(:replied)
     row["patient_confirmed"] += 1 if outreach.fetch(:confirmed)

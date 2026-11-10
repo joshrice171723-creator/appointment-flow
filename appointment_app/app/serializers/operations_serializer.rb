@@ -11,7 +11,7 @@ class OperationsSerializer
         row.slice(
           "clinic_id", "clinic", "outcome_month", "total", "completed",
           "canceled", "rescheduled", "unknown", "messaged", "replied",
-          "messages_sent", "patient_confirmed"
+          "messages_sent", "patient_confirmed", "follow_up"
         )
       end,
       clinics: @clinics.map do |clinic|

@@ -3,6 +3,30 @@ import { usePage } from '../usePage';
 import { Frame } from '../ui';
 import { monthName, percentage } from '../format';
 
+const followUpGroups = [
+  ['Contact records and recipients', [
+    ['missing_birthdate', 'Visits with no birthdate on file'],
+    ['missing_phone', 'Visits with no phone number on file'],
+    ['guardian_visits', 'Visits with a reminder sent to an authorized adult'],
+  ]],
+  ['Patient replies', [
+    ['decline_replies', 'NO replies sent to front desk'],
+    ['affirmative_review', 'YES-like replies sent to front desk'],
+    ['yes_call_replies', 'YES replies asking for a call'],
+    ['yes_call_with_follow_up', 'YES replies asking for a call that created front-desk work'],
+  ]],
+  ['Front-desk issues', [
+    ['total', 'Issues recorded'],
+    ['resolved', 'Issues resolved'],
+    ['contact', 'Contact or permission holds'],
+    ['no_response', 'No reply before appointment'],
+    ['delivery', 'Delivery failures'],
+    ['patient', 'Patient replies needing review'],
+    ['ambiguous_reply', 'Replies needing an appointment match'],
+    ['other', 'Other issues'],
+  ]],
+];
+
 export default function Operations() {
   const page = usePage('/operations', { autoRefresh: true });
   const [selectedMonth, setSelectedMonth] = useState('');
@@ -187,6 +211,37 @@ export default function Operations() {
           </div>
         )}
       </section>
+      {month && (
+        <section className="panel">
+          <h2>Contact and follow-up · {monthName(month)}</h2>
+          <p>Counts use the appointment month and cover recorded visits. Missing details and front-desk issues are counted separately. A visit can have more than one issue.</p>
+          <div className="table-wrap" role="region" aria-label="Contact and follow-up counts" tabIndex={0}>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Measure</th>
+                  {clinics.map((clinic) => <th key={clinic.id} scope="col">{clinic.name}</th>)}
+                </tr>
+              </thead>
+              {followUpGroups.map(([group, measures]) => (
+                <tbody key={group}>
+                  <tr><th scope="rowgroup" colSpan={clinics.length + 1}>{group}</th></tr>
+                  {measures.map(([key, label]) => (
+                    <tr key={key}>
+                      <th scope="row">{label}</th>
+                      {clinics.map((clinic) => (
+                        <td key={clinic.id}>
+                          {monthRows.find((row) => row.clinic_id === clinic.id)?.follow_up?.[key] ?? '—'}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              ))}
+            </table>
+          </div>
+        </section>
+      )}
     </Frame>
   );
 }
