@@ -5,6 +5,8 @@ Revised 2026-11-10 using the supplied editions. This guide uses the books for de
 <a id="start"></a>
 ## Start here
 
+Use [Find guidance by task](#router) for a focused change. The [chapter reference](#chapter-reference) covers all 40 numbered chapters with page references and two original examples each. Jump to [Eloquent Ruby](#eloquent-ruby-chapters) or [Practical Object-Oriented Design in Ruby](#practical-oo-chapters).
+
 1. Pick a real entry point and a case the change must preserve. Trace the request or job to the rule owner, writes and visible result.
 2. Find the decision in the [task index](#router). Read its cited passage when you need the author's rationale.
 3. Compare the proposed call site with the original. Say what a reader no longer has to infer or look up. If the only gain is fewer lines, keep looking.
@@ -18,8 +20,8 @@ This guide uses readable chapters and excerpts selected for their relevance to t
 | Book | Reader ratings | Text used |
 | --- | --- | --- |
 | *99 Bottles of OOP*, second edition, Sandi Metz, Katrina Owen and TJ Stankus | [4.55/5 from 676 ratings on the second-edition listing](https://www.goodreads.com/book/show/54500642-99-bottles-of-oop). Goodreads aggregates this work across editions. | [Author's Ruby sample v2.2.0](https://sandimetz.com/99bottles-sample-ruby). Chapter 1 in full, §§2.1–2.3 and selected material from chapters 8 and 9. Supplied JavaScript v2.0.0 PDF (297 PDF pages, 2020), §§2.9–2.10, 3.6, 3.7.3, 4.4, 5.1.4, 6.2 and 6.6. |
-| *Practical Object-Oriented Design*, Sandi Metz | [4.50/5 from 68 paperback ratings and 4.58/5 from 88 Kindle ratings for the second edition](https://www.goodreads.com/work/editions/19059453-practical-object-oriented-design-in-ruby). | [Second-edition publisher sample, chapter 3 in full](https://www.informit.com/content/images/9780134456478/samplepages/9780134456478_Sample.pdf#page=24), printed pp. 37–59. Supplied first edition, *Practical Object-Oriented Design in Ruby* (272 PDF pages, second printing, April 2013), selected passages from chapters 2, 4, 8 and 9. |
-| *Eloquent Ruby*, first edition, Russ Olsen | [4.35/5 from 1,305 ratings on the first-edition listing](https://www.goodreads.com/en/book/show/9364729-eloquent-ruby). Goodreads aggregates the work across editions. | [Publisher sample, chapters 6 and 8 in full](https://www.informit.com/content/images/9780321584106/samplepages/0321584104.pdf), printed pp. 65–71 and 85–96. Supplied first edition (442 PDF pages, first printing, February 2011), selected passages from chapters 2, 3, 10 and 18. |
+| *Practical Object-Oriented Design*, Sandi Metz | [4.50/5 from 68 paperback ratings and 4.58/5 from 88 Kindle ratings for the second edition](https://www.goodreads.com/work/editions/19059453-practical-object-oriented-design-in-ruby). | [Second-edition publisher sample, chapter 3 in full](https://www.informit.com/content/images/9780134456478/samplepages/9780134456478_Sample.pdf#page=24), printed pp. 37–59. The [chapter reference](#practical-oo-chapters) cites selected passages from all nine chapters of the supplied first edition (272 PDF pages, second printing, April 2013). |
+| *Eloquent Ruby*, first edition, Russ Olsen | [4.35/5 from 1,305 ratings on the first-edition listing](https://www.goodreads.com/en/book/show/9364729-eloquent-ruby). Goodreads aggregates the work across editions. | [Publisher sample, chapters 6 and 8 in full](https://www.informit.com/content/images/9780321584106/samplepages/0321584104.pdf), printed pp. 65–71 and 85–96. The [chapter reference](#eloquent-ruby-chapters) cites selected passages from all 31 chapters of the supplied first edition (442 PDF pages, first printing, February 2011). |
 
 The supplied books predate this project's Rails 8.1 release. Their examples explain why a design choice helps a reader. Use current Ruby and Rails syntax for the implementation. When an example depends on request parameters, a database relation, a callback or a lock, check the corresponding Rails documentation and the version in `appointment_app/Gemfile.lock`. Treat the JavaScript edition of *99 Bottles* as a source for the design reasoning and use the Ruby sample or original Ruby examples for syntax.
 
@@ -444,3 +446,1250 @@ Use the trace to decide whether an extraction helps. If an action currently send
 ## Handoff
 
 Give one before-and-after trace from the real entry point. Show the rule owner, the contract the caller relies on and the visible result. If writes matter, state what survives failure and retry. Record the checks run and what remains unverified. For a screen and API change, use the [frontend guide](Frontend-Coding-Guide.md#start) alongside this guide.
+
+<a id="chapter-reference"></a>
+## Chapter reference for both books
+
+The reference covers every numbered chapter in the supplied first editions. Each summary draws on the cited passages, including chapter openings, conclusions and selected sections relevant to the examples. Printed pages are the numbers on the book pages. PDF pages count from the first page in the viewer. Examples are original Ruby illustrations. A Rails or test fragment assumes the named application objects or fixtures.
+
+Use the [task index](#router) first for a code change. Open the matching chapter when a recommendation needs its rationale, a concrete example or a review question. These chapters include language features such as metaprogramming and packaging. Adopt a feature when it solves the task's actual problem.
+
+<a id="eloquent-ruby-chapters"></a>
+## Eloquent Ruby
+
+Russ Olsen, first edition, first printing, February 2011. Supplied 442-page PDF. Printed page 1 is PDF page 29.
+
+- [1. Write Code That Looks Like Ruby](#er-01)
+- [2. Choose the Right Control Structure](#er-02)
+- [3. Take Advantage of Ruby’s Smart Collections](#er-03)
+- [4. Take Advantage of Ruby’s Smart Strings](#er-04)
+- [5. Find the Right String with Regular Expressions](#er-05)
+- [6. Use Symbols to Stand for Something](#er-06)
+- [7. Treat Everything Like an Object—Because Everything Is](#er-07)
+- [8. Embrace Dynamic Typing](#er-08)
+- [9. Write Specs!](#er-09)
+- [10. Construct Your Classes from Short, Focused Methods](#er-10)
+- [11. Define Operators Respectfully](#er-11)
+- [12. Create Classes That Understand Equality](#er-12)
+- [13. Get the Behavior You Need with Singleton and Class Methods](#er-13)
+- [14. Use Class Instance Variables](#er-14)
+- [15. Use Modules as Name Spaces](#er-15)
+- [16. Use Modules as Mixins](#er-16)
+- [17. Use Blocks to Iterate](#er-17)
+- [18. Execute Around with a Block](#er-18)
+- [19. Save Blocks to Execute Later](#er-19)
+- [20. Use Hooks to Keep Your Program Informed](#er-20)
+- [21. Use method_missing for Flexible Error Handling](#er-21)
+- [22. Use method_missing for Delegation](#er-22)
+- [23. Use method_missing to Build Flexible APIs](#er-23)
+- [24. Update Existing Classes with Monkey Patching](#er-24)
+- [25. Create Self-Modifying Classes](#er-25)
+- [26. Create Classes That Modify Their Subclasses](#er-26)
+- [27. Invent Internal DSLs](#er-27)
+- [28. Build External DSLs for Flexible Syntax](#er-28)
+- [29. Package Your Programs as Gems](#er-29)
+- [30. Know Your Ruby Implementation](#er-30)
+- [31. Keep an Open Mind to Go with Those Open Classes](#er-31)
+
+<a id="er-01"></a>
+### 1. Write Code That Looks Like Ruby
+
+**Passages consulted.** Printed pp. 3, 15 (PDF pp. 31, 43).
+
+**Chapter summary.** Olsen treats idiom as a way to reduce the translation a reader has to do. Predictable indentation, familiar names and restrained comments help readers see the operation. Apply conventions with judgment when a layout or comment makes a real constraint easier to understand.
+
+**Example 1.** Use a predictable class name and a verb for the action.
+
+```ruby
+class ScheduleExport
+  def file_name(clinic_code)
+    "schedule-#{clinic_code}.csv"
+  end
+end
+```
+
+**Example 2.** Explain the reason for an ordering constraint beside the operations it affects. This fragment assumes an existing importer and action.
+
+```ruby
+# A successful refresh must survive rejection of the action.
+importer.refresh!
+record_staff_action.call
+```
+
+**Review question.** Can the reader recognize the operation before reading its implementation?
+
+<a id="er-02"></a>
+### 2. Choose the Right Control Structure
+
+**Passages consulted.** Printed pp. 17, 19–20, 23, 27 (PDF pp. 45, 47–48, 51, 55).
+
+**Chapter summary.** Choose the Ruby form that makes the direction of a condition easy to read. A short conditional action can fit a modifier. Separate several meaningful outcomes with branches a reader can scan. In Ruby, an integer zero still counts as true.
+
+**Example 1.** Put a straightforward rejection at the top of a method.
+
+```ruby
+def export_status(rows, allowed:)
+  return :denied unless allowed
+
+  rows.empty? ? :empty : :ready
+end
+```
+
+**Example 2.** Use explicit cases when each branch has a distinct display meaning.
+
+```ruby
+def delivery_label(status)
+  case status
+  when :queued then "Queued"
+  when :failed then "Delivery failed"
+  else "Unknown delivery status"
+  end
+end
+```
+
+**Review question.** Can you describe what happens at zero, nil and the exact boundary where they matter?
+
+<a id="er-03"></a>
+### 3. Take Advantage of Ruby’s Smart Collections
+
+**Passages consulted.** Printed pp. 29, 34–37, 42 (PDF pp. 57, 62–65, 70).
+
+**Chapter summary.** Ruby collections give names to common operations. An index search, a transformation and a reduction have different results. Selecting the appropriate operation exposes the result type and avoids manual counters. Check which methods change the collection shared by other callers.
+
+**Example 1.** Find a row without building a second collection.
+
+```ruby
+def find_appointment(rows, appointment_id)
+  rows.find { |row| row.fetch(:id) == appointment_id }
+end
+```
+
+**Example 2.** Group rows for a report and derive a separate count for each clinic.
+
+```ruby
+by_clinic = appointments.group_by(&:clinic_id)
+counts_by_clinic = by_clinic.transform_values(&:size)
+```
+
+**Review question.** Does this operate on loaded Ruby data or should the database perform the filtering?
+
+<a id="er-04"></a>
+### 4. Take Advantage of Ruby’s Smart Strings
+
+**Passages consulted.** Printed pp. 43, 49, 52 (PDF pp. 71, 77, 80).
+
+**Chapter summary.** Ruby strings have several literal forms and a substantial API. Select the form that makes escaping, interpolation and the intended operation obvious. Be deliberate about whether the operation concerns lines, text or bytes.
+
+**Example 1.** A heredoc shows the shape of a short report without embedded newline escapes.
+
+```ruby
+report = <<~TEXT
+  Clinic: #{clinic_name}
+  Pending follow-ups: #{pending_count}
+TEXT
+```
+
+**Example 2.** Use the string operation that corresponds to the rule. This removes surrounding whitespace from a display value.
+
+```ruby
+def display_clinic_name(raw_name)
+  raw_name.strip
+end
+```
+
+**Review question.** Does a size constraint concern bytes sent to an external system or characters shown to a person?
+
+<a id="er-05"></a>
+### 5. Find the Right String with Regular Expressions
+
+**Passages consulted.** Printed pp. 53, 64 (PDF pp. 81, 92).
+
+**Chapter summary.** A regular expression describes a textual pattern directly. It can replace a manual sequence of character tests when the format is constrained. Give a pattern a name that explains the accepted shape and handle a failed match at the boundary.
+
+**Example 1.** Validate the complete form of an illustrative source identifier.
+
+```ruby
+SOURCE_ID = /\A[A-Z]{2}-\d{6}\z/
+
+def source_id?(value)
+  SOURCE_ID.match?(value)
+end
+```
+
+**Example 2.** Capture named fields and represent a failed match explicitly.
+
+```ruby
+def parse_slot(value)
+  match = /\A(?<hour>[01]\d|2[0-3]):(?<minute>[0-5]\d)\z/.match(value)
+  return unless match
+
+  [match[:hour].to_i, match[:minute].to_i]
+end
+```
+
+**Review question.** Would a trailing newline or invalid time be rejected as intended?
+
+<a id="er-06"></a>
+### 6. Use Symbols to Stand for Something
+
+**Passages consulted.** Printed pp. 65, 70–71 (PDF pp. 93, 98–99).
+
+**Chapter summary.** Symbols make useful internal names for fixed concepts. Strings carry text and often arrive at boundaries such as a JSON response. A plain Ruby hash distinguishes string and symbol keys, so a caller needs a clear key contract.
+
+**Example 1.** Use a symbol for an internal decision and a string for the corresponding text.
+
+```ruby
+STATUS_LABELS = { ready: "Ready", held: "Needs review" }.freeze
+
+def status_label(status)
+  STATUS_LABELS.fetch(status)
+end
+```
+
+**Example 2.** Read the external key in the form the boundary supplies.
+
+```ruby
+def source_appointment_id(json_payload)
+  json_payload.fetch("appointment_id")
+end
+```
+
+**Review question.** Can a reader see where an external string becomes an internal label?
+
+<a id="er-07"></a>
+### 7. Treat Everything Like an Object—Because Everything Is
+
+**Passages consulted.** Printed pp. 73, 84 (PDF pp. 101, 112).
+
+**Chapter summary.** Values such as numbers, booleans and nil participate in Ruby's object model. Readers can follow behavior through messages without inventing a separate representation for each primitive. Identity, equality and absent values have different meanings.
+
+**Example 1.** Ask the integer a question that says what zero means in this decision.
+
+```ruby
+def pending_work?(pending_count)
+  pending_count.positive?
+end
+```
+
+**Example 2.** Use a named value to express an absence explicitly at the boundary.
+
+```ruby
+def observed_time(override, clock:)
+  override.nil? ? clock.call : override
+end
+```
+
+**Review question.** Does the code distinguish an absent value from a legitimate false value or zero?
+
+<a id="er-08"></a>
+### 8. Embrace Dynamic Typing
+
+**Passages consulted.** Printed pp. 85, 94–96 (PDF pp. 113, 122–124).
+
+**Chapter summary.** Olsen uses compatible behavior to let unrelated objects satisfy the same caller. A small, stable contract keeps the caller flexible. Documentation and tests still need to explain the arguments, result and failure behavior. Validate untrusted data where it enters.
+
+**Example 1.** Both a file and an in-memory stream can supply lines.
+
+```ruby
+def clinic_codes(source)
+  source.each_line.map { |line| line.strip }.reject(&:empty?)
+end
+```
+
+**Example 2.** Accept a clock that answers the one question this rule needs.
+
+```ruby
+def reminder_due?(due_at:, clock:)
+  due_at <= clock.call
+end
+
+fixed_clock = -> { Time.utc(2026, 11, 10, 12) }
+```
+
+**Review question.** What message does the caller require, and which test proves the relevant behavior on a real collaborator?
+
+<a id="er-09"></a>
+### 9. Write Specs!
+
+**Passages consulted.** Printed pp. 97, 113 (PDF pp. 125, 141).
+
+**Chapter summary.** Automated tests make behavior repeatable as the implementation changes. Olsen values tests a reader can understand and uses test frameworks of the period to illustrate that goal. In this project, follow the existing test framework and verify the behavior at the layer that owns it.
+
+**Example 1.** A Minitest fragment documents the inclusive deadline. It assumes the rule is already in scope.
+
+```ruby
+def test_reminder_is_due_at_the_deadline
+  deadline = Time.utc(2026, 11, 10, 12)
+
+  assert reminder_due?(due_at: deadline, clock: -> { deadline })
+end
+```
+
+**Example 2.** A Rails request test fragment checks the effect that an access rejection must avoid. The route and credentials are test fixtures.
+
+```ruby
+assert_no_difference("FollowUp.count") do
+  post restricted_follow_ups_path, params: follow_up_params
+end
+assert_response :forbidden
+```
+
+**Review question.** What regression would fail each assertion, and would a private rename leave the test intact?
+
+<a id="er-10"></a>
+### 10. Construct Your Classes from Short, Focused Methods
+
+**Passages consulted.** Printed pp. 117, 121–122, 128 (PDF pp. 145, 149–150, 156).
+
+**Chapter summary.** The composed method puts a single job at one level of explanation. A method with a meaningful name can let its caller explain the sequence without learning every detail. Judge an extraction by what it removes from the reader's working knowledge.
+
+**Example 1.** Keep the decision and the response at the level of the action. This Rails fragment assumes scope and handling of lookup failures.
+
+```ruby
+def show
+  follow_up = current_clinic.follow_ups.find(params[:id])
+  render json: FollowUpSerializer.new(follow_up).as_json
+end
+```
+
+**Example 2.** Give a meaningful calculation its own name when it hides the representation of a window.
+
+```ruby
+def active_at?(time)
+  starts_at <= time && time < ends_at
+end
+```
+
+**Review question.** Does each name tell the reader more than the implementation's syntax does?
+
+<a id="er-11"></a>
+### 11. Define Operators Respectfully
+
+**Passages consulted.** Printed pp. 129, 139 (PDF pp. 157, 167).
+
+**Chapter summary.** An operator is a Ruby method with familiar expectations attached. A new implementation should preserve the meaning its call site suggests. A named method is easier to understand for an operation whose effect or output would surprise someone reading an operator.
+
+**Example 1.** Addition can reasonably return a new count of the same kind.
+
+```ruby
+PendingCount = Data.define(:value) do
+  def +(other)
+    self.class.new(value + other.value)
+  end
+end
+
+total = PendingCount.new(2) + PendingCount.new(3)
+```
+
+**Example 2.** Name an action that changes records explicitly. This Rails fragment assumes an authorized, scoped record.
+
+```ruby
+follow_up.update!(completed_at: now)
+```
+
+**Review question.** Could a reader predict the result type and whether the operation changes either operand?
+
+<a id="er-12"></a>
+### 12. Create Classes That Understand Equality
+
+**Passages consulted.** Printed pp. 141, 156 (PDF pp. 169, 184).
+
+**Chapter summary.** Ruby distinguishes object identity, ordinary equality, case matching and the equality used by hash keys. Choose the comparison that matches the contract. A value used as a key needs stable, consistent equality and hashing.
+
+**Example 1.** Use a value type whose components define the key. These identifiers are integers.
+
+```ruby
+AppointmentKey = Data.define(:clinic_id, :appointment_id)
+
+counts = { AppointmentKey.new(2, 17) => 3 }
+count = counts.fetch(AppointmentKey.new(2, 17))
+```
+
+**Example 2.** Inspect identity and value equality separately when ownership of a mutable object matters.
+
+```ruby
+original = ["scheduled"]
+copy = original.dup
+same_value = original == copy
+same_object = original.equal?(copy)
+```
+
+**Review question.** Does this comparison mean the same database row, the same value or the same in-memory object?
+
+<a id="er-13"></a>
+### 13. Get the Behavior You Need with Singleton and Class Methods
+
+**Passages consulted.** Printed pp. 157, 167 (PDF pp. 185, 195).
+
+**Chapter summary.** A singleton method belongs to one receiver. A Ruby class is itself an object, so a class method is a method on that class object. Use class methods for operations that belong to the type and instance methods for behavior tied to a particular record.
+
+**Example 1.** Keep a named constructor with the type it creates.
+
+```ruby
+ClinicCode = Data.define(:value) do
+  def self.parse(input)
+    new(input.strip.upcase)
+  end
+end
+```
+
+**Example 2.** Use a singleton method on one test object when the scope of the substitute is clear.
+
+```ruby
+clock = Object.new
+def clock.call
+  Time.utc(2026, 11, 10, 12)
+end
+
+observed_at = clock.call
+```
+
+**Review question.** Does the method actually need the class, a particular instance or a collaborator supplied by the caller?
+
+<a id="er-14"></a>
+### 14. Use Class Instance Variables
+
+**Passages consulted.** Printed pp. 169, 179 (PDF pp. 197, 207).
+
+**Chapter summary.** Olsen contrasts class variables shared through a hierarchy with instance variables stored on the class object. Their inheritance behavior differs. A reader needs to know whether settings are per class, inherited or per object. Request-specific facts belong in the request or operation.
+
+**Example 1.** A class-instance value can be set independently on each exporter.
+
+```ruby
+class ExportFormat
+  class << self
+    attr_accessor :extension
+  end
+end
+
+class CsvExport < ExportFormat
+  self.extension = "csv"
+end
+```
+
+**Example 2.** Keep per-operation values on the instance instead of writing process-wide state.
+
+```ruby
+class ReportWindow
+  def initialize(observed_at:)
+    @observed_at = observed_at
+  end
+
+  attr_reader :observed_at
+end
+```
+
+**Review question.** If two requests or two subclasses use this setting, can one unexpectedly change the other's behavior?
+
+<a id="er-15"></a>
+### 15. Use Modules as Name Spaces
+
+**Passages consulted.** Printed pp. 181, 191 (PDF pp. 209, 219).
+
+**Chapter summary.** A module can organize related constants and classes, giving their names a scope and a place to look. A namespace helps when the prefix names a real boundary. In Rails, preserve the project’s relationship between constant names and file paths.
+
+**Example 1.** Group an import error with the boundary that owns it.
+
+```ruby
+module Pms
+  class InvalidSourceRow < StandardError
+  end
+end
+```
+
+**Example 2.** Refer to a qualified name at the caller so the failure boundary is visible.
+
+```ruby
+def validate_source_row(row)
+  return if row.key?("appointment_id")
+
+  raise Pms::InvalidSourceRow, "Missing appointment ID"
+end
+```
+
+**Review question.** Does the namespace tell a reader where to find the code and why the pieces belong together?
+
+<a id="er-16"></a>
+### 16. Use Modules as Mixins
+
+**Passages consulted.** Printed pp. 193, 205 (PDF pp. 221, 233).
+
+**Chapter summary.** A mixin shares behavior through Ruby's method lookup without requiring the hosts to share a superclass. Its interface includes both what the module provides and what the host must supply. Make those expectations small and visible.
+
+**Example 1.** The module provides a time predicate and expects its host to answer due_at.
+
+```ruby
+module DueAt
+  def due_at_or_before?(time)
+    due_at <= time
+  end
+end
+```
+
+**Example 2.** A value type supplies the required input. This fragment uses the module above.
+
+```ruby
+ReminderDeadline = Data.define(:due_at) do
+  include DueAt
+end
+
+deadline = ReminderDeadline.new(Time.utc(2026, 11, 10, 12))
+```
+
+**Review question.** Can a developer list the host methods the module requires without inspecting unrelated classes?
+
+<a id="er-17"></a>
+### 17. Use Blocks to Iterate
+
+**Passages consulted.** Printed pp. 207, 218 (PDF pp. 235, 246).
+
+**Chapter summary.** An iterator lets an object choose what it yields and lets the caller choose what to do with each item. Enumerable can supply common operations when a type has a meaningful each contract. An iterator should disclose what it yields and whether traversal performs work.
+
+**Example 1.** Return an enumerator when an iterator is called without a block.
+
+```ruby
+def each_scheduled(rows)
+  return enum_for(__method__, rows) unless block_given?
+
+  rows.each do |row|
+    yield row if row.fetch(:status) == :scheduled
+  end
+end
+```
+
+**Example 2.** Use a caller block for the work it actually wants to perform. This fragment uses the iterator above.
+
+```ruby
+each_scheduled(appointments) do |appointment|
+  export_row(appointment)
+end
+```
+
+**Review question.** Would iteration load records or perform writes, and can a caller tell?
+
+<a id="er-18"></a>
+### 18. Execute Around with a Block
+
+**Passages consulted.** Printed pp. 219, 224, 226, 228, 231 (PDF pp. 247, 252, 254, 256, 259).
+
+**Chapter summary.** A method can own setup and cleanup while a block supplies the variable work. Its name should tell the caller what surrounds the operation. Preserve the intended block result, exception and cleanup behavior. Rails transaction durability has its own rules.
+
+**Example 1.** Let the standard file API own the resource lifetime.
+
+```ruby
+bytes_written = File.open(report_path, "w") do |file|
+  file.write(report_body)
+end
+```
+
+**Example 2.** Use a transaction when the two illustrative application records must commit together.
+
+```ruby
+ApplicationRecord.transaction do
+  follow_up.update!(completed_at: now)
+  follow_up.events.create!(kind: "completed", occurred_at: now)
+end
+```
+
+**Review question.** Can the reader predict the result and which cleanup or rollback happens if the block raises?
+
+<a id="er-19"></a>
+### 19. Save Blocks to Execute Later
+
+**Passages consulted.** Printed pp. 233, 244–245 (PDF pp. 261, 272–273).
+
+**Chapter summary.** A block can be kept and called later as a callback or lazy computation. It retains access to the surrounding variables, which can retain data longer than intended or expose a changed value when invoked. Name the trigger and keep captured state small.
+
+**Example 1.** A lambda defers a pure calculation until the result is needed.
+
+```ruby
+def count_when_needed(rows)
+  -> { rows.count { |row| row.fetch(:status) == :scheduled } }
+end
+```
+
+**Example 2.** Capture an identifier by value for a process-local callback. This illustrates a closure, not a job payload.
+
+```ruby
+def after_save_notice(appointment_id, notifier:)
+  -> { notifier.saved(appointment_id) }
+end
+```
+
+**Review question.** When will the block run, which values will it see then, and is its lifetime confined to one process?
+
+<a id="er-20"></a>
+### 20. Use Hooks to Keep Your Program Informed
+
+**Passages consulted.** Printed pp. 249, 261 (PDF pp. 277, 289).
+
+**Chapter summary.** Ruby calls hooks at defined lifecycle events, such as subclass creation or module inclusion. A hook can keep registration or setup with the event that triggers it. Its costs include work happening implicitly and dependence on initialization order. Keep business writes at a point a reader can trace.
+
+**Example 1.** A class-definition hook gives each subclass its own configuration array. This example is process-local.
+
+```ruby
+class ExportDefinition
+  class << self
+    attr_reader :columns
+
+    def inherited(child)
+      super
+      child.instance_variable_set(:@columns, [])
+    end
+  end
+end
+```
+
+**Example 2.** An inclusion hook installs a small class-level interface.
+
+```ruby
+module ExportNaming
+  def self.included(base)
+    base.extend(ClassMethods)
+  end
+
+  module ClassMethods
+    def export_extension
+      "csv"
+    end
+  end
+end
+```
+
+**Review question.** Which event runs this code, and could a reload or repeated inclusion run it again?
+
+<a id="er-21"></a>
+### 21. Use method_missing for Flexible Error Handling
+
+**Passages consulted.** Printed pp. 263, 271 (PDF pp. 291, 299).
+
+**Chapter summary.** Ruby provides a fallback for missing methods and a separate fallback for unresolved constants. A fallback can give a more specific diagnostic for a narrowly understood case. Preserve the standard error path for unrelated misses. Rails code should use the application's existing constant loading conventions.
+
+**Example 1.** Add a targeted diagnostic for a retired call and preserve normal lookup failures.
+
+```ruby
+class ReportResult
+  private
+
+  def method_missing(name, ...)
+    if name == :raw_result
+      raise NoMethodError, "Read the report through its documented fields"
+    end
+
+    super
+  end
+end
+```
+
+**Example 2.** When callers pass a data key, a regular method can report the error without changing Ruby method lookup.
+
+```ruby
+def required_column(columns, name)
+  columns.fetch(name) do
+    raise KeyError, "Unknown report column #{name.inspect}"
+  end
+end
+```
+
+**Review question.** Does an unexpected typo still fail at the correct boundary?
+
+<a id="er-22"></a>
+### 22. Use method_missing for Delegation
+
+**Passages consulted.** Printed pp. 273, 283 (PDF pp. 301, 311).
+
+**Chapter summary.** Delegation passes a request to a collaborator that can do the work. A missing-method proxy can forward many calls, which also makes its supported interface harder to see. For a fixed interface, declare the forwarded names. A dynamic proxy needs consistent reflection and failure behavior.
+
+**Example 1.** Declare a single forwarded message.
+
+```ruby
+require "forwardable"
+
+class ClinicReport
+  extend Forwardable
+  def_delegator :@clinic, :name, :clinic_name
+
+  def initialize(clinic)
+    @clinic = clinic
+  end
+end
+```
+
+**Example 2.** A constrained proxy forwards public calls and reports the same supported methods to introspection.
+
+```ruby
+class ReportReader
+  def initialize(report)
+    @report = report
+  end
+
+  private
+
+  def method_missing(name, ...)
+    return super unless supported?(name)
+
+    @report.public_send(name, ...)
+  end
+
+  def respond_to_missing?(name, include_private = false)
+    supported?(name) || super
+  end
+
+  def supported?(name)
+    %i[title rows].include?(name) && @report.respond_to?(name)
+  end
+end
+```
+
+**Review question.** What messages cross the boundary and does the proxy preserve arguments, blocks and failures?
+
+<a id="er-23"></a>
+### 23. Use method_missing to Build Flexible APIs
+
+**Passages consulted.** Printed pp. 285, 292 (PDF pp. 313, 320).
+
+**Chapter summary.** A virtual method can decode its name and use part of it as data. This suits a family of operations with a consistent naming rule. It also makes definitions harder to find. A single method with an explicit input is easier to navigate when callers already hold the data.
+
+**Example 1.** An illustrative status object maps a small set of virtual predicates to a value.
+
+```ruby
+class DeliveryState
+  PREDICATES = { queued?: :queued, sent?: :sent }.freeze
+
+  def initialize(state)
+    @state = state
+  end
+
+  private
+
+  def method_missing(name, *arguments)
+    return super unless PREDICATES.key?(name) && arguments.empty? && !block_given?
+
+    @state == PREDICATES.fetch(name)
+  end
+
+  def respond_to_missing?(name, include_private = false)
+    PREDICATES.key?(name) || super
+  end
+end
+```
+
+**Example 2.** Pass the value explicitly when the name would otherwise carry the argument.
+
+```ruby
+def delivery_in_state?(delivery, state)
+  delivery.status == state
+end
+```
+
+**Review question.** Can a reader search for the supported operation and distinguish it from an invalid one?
+
+<a id="er-24"></a>
+### 24. Update Existing Classes with Monkey Patching
+
+**Passages consulted.** Printed pp. 293, 303–304 (PDF pp. 321, 331–332).
+
+**Chapter summary.** Reopening a class changes behavior for callers of that class. It can repair or extend existing code but affects more than the immediate use site. Before adopting a patch, identify the affected callers and how upgrades or load order could change the result.
+
+**Example 1.** Reopen an illustrative class the application owns to demonstrate the language feature.
+
+```ruby
+class ReportRow
+  attr_reader :values
+
+  def initialize(values)
+    @values = values
+  end
+end
+
+class ReportRow
+  def empty?
+    values.empty?
+  end
+end
+```
+
+**Example 2.** Keep a specific display operation local when it belongs only to one report.
+
+```ruby
+def clinic_date_label(date)
+  date.strftime("%Y-%m-%d")
+end
+```
+
+**Review question.** Which callers acquire the change just because this file loads?
+
+<a id="er-25"></a>
+### 25. Create Self-Modifying Classes
+
+**Passages consulted.** Printed pp. 305, 315–316 (PDF pp. 333, 343–344).
+
+**Chapter summary.** Ruby executes a class body, so a declaration can generate or modify methods while the class is built. That can remove repeated definitions when the generated contract is regular. The benefit has to pay for the extra step a reader takes to find each method.
+
+**Example 1.** Generate a small, fixed family of read methods from a declared set of fields.
+
+```ruby
+class ImportCounts
+  FIELDS = %i[loaded rejected].freeze
+
+  def initialize(counts)
+    @counts = counts
+  end
+
+  FIELDS.each do |field|
+    define_method(field) { @counts.fetch(field) }
+  end
+end
+```
+
+**Example 2.** A Minitest example exercises a generated method through its public contract.
+
+```ruby
+def test_rejected_count_uses_its_own_field
+  counts = ImportCounts.new(loaded: 12, rejected: 2)
+
+  assert_equal 2, counts.rejected
+end
+```
+
+**Review question.** Are the method names, argument contracts and unknown cases visible somewhere a reader can search?
+
+<a id="er-26"></a>
+### 26. Create Classes That Modify Their Subclasses
+
+**Passages consulted.** Printed pp. 317, 332 (PDF pp. 345, 360).
+
+**Chapter summary.** A superclass or module can centralize a class-building operation so subclasses can declare the part that varies. The declaration is useful when its effect is predictable and its scope is per class. The abstraction costs more when developers have to inspect several layers to understand class construction.
+
+**Example 1.** A macro defines one fixed instance method on the class that declares it.
+
+```ruby
+class ExportDefinition
+  def self.media_type(value)
+    define_method(:media_type) { value }
+  end
+end
+
+class CsvExport < ExportDefinition
+  media_type "text/csv"
+end
+```
+
+**Example 2.** A class that has a distinct calculation can express it directly with a method.
+
+```ruby
+class WindowExport < ExportDefinition
+  def media_type
+    "application/json"
+  end
+end
+```
+
+**Review question.** Can a subclass add a supported variation without depending on class-definition side effects it cannot see?
+
+<a id="er-27"></a>
+### 27. Invent Internal DSLs
+
+**Passages consulted.** Printed pp. 335, 349 (PDF pp. 363, 377).
+
+**Chapter summary.** An internal domain-specific language uses Ruby's syntax to express a recurring problem in its own vocabulary. It can grow from a regular API when repetitive calls reveal a stable grammar. Its declarations should have a clear effect and leave errors intelligible.
+
+**Example 1.** An existing Rails declaration explains a field requirement. This fragment assumes an illustrative Active Record model.
+
+```ruby
+class ImportedAppointment < ApplicationRecord
+  validates :source_id, presence: true
+end
+```
+
+**Example 2.** Start with a small visible interface for repeated report declarations. This fragment assumes report implements the column method.
+
+```ruby
+report.column :clinic_name, heading: "Clinic"
+report.column :pending_count, heading: "Pending follow-ups"
+```
+
+**Review question.** Does the declaration shorten a real recurring task or make the execution path harder to find?
+
+<a id="er-28"></a>
+### 28. Build External DSLs for Flexible Syntax
+
+**Passages consulted.** Printed pp. 351, 364–365 (PDF pp. 379, 392–393).
+
+**Chapter summary.** An external language has its own grammar and parser. That gives authors control over what users can write and adds validation and error-reporting work. Choose it only when a meaningful input format requires it. Keep parsing separate from side effects.
+
+**Example 1.** Parse a narrow report-filter grammar with a complete match.
+
+```ruby
+def parse_report_filter(input)
+  match = /\Aclinic (?<code>[A-Z]{2})\z/.match(input)
+  raise ArgumentError, "Expected clinic followed by a two-letter code" unless match
+
+  { clinic_code: match[:code] }
+end
+```
+
+**Example 2.** Translate the parsed value into a scoped query. This Rails fragment assumes accessible_clinics is already authorized.
+
+```ruby
+filters = parse_report_filter(input)
+clinic = accessible_clinics.find_by!(code: filters.fetch(:clinic_code))
+rows = clinic.appointments.where(status: "scheduled")
+```
+
+**Review question.** Which inputs are legal, how is an invalid one explained, and which code owns the effect?
+
+<a id="er-29"></a>
+### 29. Package Your Programs as Gems
+
+**Passages consulted.** Printed pp. 367, 380 (PDF pp. 395, 408).
+
+**Chapter summary.** A package captures the files, dependencies and interface required for someone else to load and use a library. Installation is part of the contract. A separate gem is valuable when there is a genuine independent consumer. Use the current RubyGems and Bundler workflow for package tooling.
+
+**Example 1.** An illustrative gemspec declares the distributed entry point and required Ruby version.
+
+```ruby
+Gem::Specification.new do |spec|
+  spec.name = "appointment_export"
+  spec.version = "0.1.0"
+  spec.summary = "Render appointment reports"
+  spec.authors = ["Appointment Flow maintainers"]
+  spec.files = Dir["lib/**/*.rb"]
+  spec.require_paths = ["lib"]
+  spec.required_ruby_version = ">= 3.2"
+end
+```
+
+**Example 2.** A minimal entry file establishes the public require path.
+
+```ruby
+# lib/appointment_export.rb
+require_relative "appointment_export/report"
+```
+
+**Review question.** Would the packaged files load in a fresh environment with the declared dependencies?
+
+<a id="er-30"></a>
+### 30. Know Your Ruby Implementation
+
+**Passages consulted.** Printed pp. 381, 390 (PDF pp. 409, 418).
+
+**Chapter summary.** The chapter explains how implementation details shape performance and language behavior. Its runtime descriptions reflect the publication period. For a current application, identify the actual engine and version and measure on the supported setup before drawing conclusions about optimization.
+
+**Example 1.** Record the runtime with a measurement or reproduction.
+
+```ruby
+runtime = {
+  engine: RUBY_ENGINE,
+  version: RUBY_VERSION,
+  platform: RUBY_PLATFORM
+}
+```
+
+**Example 2.** Time the whole comparable operation with standard tooling. This fragment assumes an existing report builder and a representative fixture.
+
+```ruby
+require "benchmark"
+
+elapsed_seconds = Benchmark.realtime do
+  report_builder.call(fixture_rows)
+end
+```
+
+**Review question.** Was the comparison made with the same runtime, workload and setup costs?
+
+<a id="er-31"></a>
+### 31. Keep an Open Mind to Go with Those Open Classes
+
+**Passages consulted.** Printed pp. 391–392 (PDF pp. 419–420).
+
+**Chapter summary.** Olsen closes by treating conventions as accumulated experience and asking readers to use judgment when a convention conflicts with clarity. A departure should solve a real problem that the reader can see. The project should still be able to explain and verify the behavior.
+
+**Example 1.** An explicit case keeps a small set of business outcomes easy to scan.
+
+```ruby
+def staff_notice(outcome)
+  case outcome
+  when :saved then "Follow-up saved"
+  when :stale then "Review the current follow-up"
+  else "Follow-up could not be saved"
+  end
+end
+```
+
+**Example 2.** Use an explicit query when it keeps a reporting filter visible. This fragment assumes a scoped relation.
+
+```ruby
+appointments_in_window = scoped_appointments.where(starts_at: window)
+```
+
+**Review question.** What concrete reading or behavior problem justifies departing from the usual convention?
+
+<a id="practical-oo-chapters"></a>
+## Practical Object-Oriented Design in Ruby
+
+Sandi Metz, first edition, second printing, April 2013. Supplied 272-page PDF. Printed page 1 is PDF page 26. The [reading coverage table](#sources) identifies the separate second-edition sample cited in some of the decision sections.
+
+- [1. Object-Oriented Design](#po-01)
+- [2. Designing Classes with a Single Responsibility](#po-02)
+- [3. Managing Dependencies](#po-03)
+- [4. Creating Flexible Interfaces](#po-04)
+- [5. Reducing Costs with Duck Typing](#po-05)
+- [6. Acquiring Behavior Through Inheritance](#po-06)
+- [7. Sharing Role Behavior with Modules](#po-07)
+- [8. Combining Objects with Composition](#po-08)
+- [9. Designing Cost-Effective Tests](#po-09)
+
+<a id="po-01"></a>
+### 1. Object-Oriented Design
+
+**Passages consulted.** Printed pp. 1, 14 (PDF pp. 26, 39).
+
+**Chapter summary.** Metz defines design in terms of the cost of change. Patterns and metrics can expose friction, but a useful design has to fit a concrete change and its constraints. Begin with a real requirement and compare what a future reader will have to change.
+
+**Example 1.** Keep a simple report calculation near the caller while it has one purpose.
+
+```ruby
+pending_count = appointments.count { |row| row.fetch(:status) == :pending }
+```
+
+**Example 2.** If multiple report formats are a real requirement, keep the count separate from the formatting operation.
+
+```ruby
+data = { clinic_name: clinic_name, pending_count: pending_count }
+report_formatter.render(data)
+```
+
+**Review question.** Name the requirement that makes an extra boundary earn its maintenance cost.
+
+<a id="po-02"></a>
+### 2. Designing Classes with a Single Responsibility
+
+**Passages consulted.** Printed pp. 15, 24–25, 34 (PDF pp. 40, 49–50, 59).
+
+**Chapter summary.** A focused class groups behavior that changes for the same reason. Metz shows how a method can put the meaning of a value in one place. Look at the decisions a class owns rather than its line count. Keep a model's public behavior meaningful when the underlying representation changes.
+
+**Example 1.** An illustrative record owns the deadline rule that depends on its own state.
+
+```ruby
+class FollowUp < ApplicationRecord
+  def overdue_at?(time)
+    completed_at.nil? && due_at <= time
+  end
+end
+```
+
+**Example 2.** A presenter consumes the answer to make display text for open follow-ups.
+
+```ruby
+def open_follow_up_label(follow_up, now:)
+  follow_up.overdue_at?(now) ? "Overdue" : "Open"
+end
+```
+
+**Review question.** Can you describe the class's job in domain terms and point to the one place a rule would change?
+
+<a id="po-03"></a>
+### 3. Managing Dependencies
+
+**Passages consulted.** Printed pp. 35, 57 (PDF pp. 60, 82).
+
+**Chapter summary.** Classes inevitably depend on messages, argument shapes and construction choices. Supply a collaborator where the concrete choice belongs. Keep fragile dependencies at an identifiable boundary and prefer depending on the more stable contract. Avoid passing broad context when the rule needs a small fact.
+
+**Example 1.** Supply the observation time the decision needs, with its meaning visible at the call.
+
+```ruby
+def can_send_reminder?(appointment, observed_at:)
+  appointment.starts_at > observed_at
+end
+```
+
+**Example 2.** Keep a vendor's string keys and required conversion of a decimal string in the import boundary.
+
+```ruby
+def imported_appointment_id(source_row)
+  Integer(source_row.fetch("appointment_id"), 10)
+end
+```
+
+**Review question.** Which dependency would change if the source representation changes, and do callers need to know it?
+
+<a id="po-04"></a>
+### 4. Creating Flexible Interfaces
+
+**Passages consulted.** Printed pp. 59, 69–72, 82–83 (PDF pp. 84, 94–97, 107–108).
+
+**Chapter summary.** The messages between objects explain how the application works. Give a caller a stable question to ask and leave the mechanics with the owner of the answer. Delegation earns its place when it limits the knowledge the caller needs. Moving a chain behind another name can leave the same dependencies in place.
+
+**Example 1.** Ask the recipient policy for the result using the smallest useful input.
+
+```ruby
+recipient = recipient_policy.eligible_recipient_for(appointment)
+delivery.deliver_to(recipient) if recipient
+```
+
+**Example 2.** Keep an ordinary database relation readable when the action genuinely owns the scope.
+
+```ruby
+def scheduled_appointments_for(clinic)
+  clinic.appointments.where(status: "scheduled")
+end
+```
+
+**Review question.** After a policy change, does the caller still ask the same meaningful question?
+
+<a id="po-05"></a>
+### 5. Reducing Costs with Duck Typing
+
+**Passages consulted.** Printed pp. 85, 104 (PDF pp. 110, 129).
+
+**Chapter summary.** A role is a public contract that objects can satisfy without sharing a class hierarchy. A role makes sense when the caller actually needs the same behavior from different implementations. Define the result and error behavior so callers can trust the substitution.
+
+**Example 1.** An importer depends on each_row and leaves the source choice to its caller.
+
+```ruby
+def import_rows(source, importer:)
+  source.each_row do |row|
+    importer.import_row(row)
+  end
+end
+```
+
+**Example 2.** An in-memory fixture source provides the same message and yields the same row shape.
+
+```ruby
+class FixtureRows
+  def initialize(rows)
+    @rows = rows
+  end
+
+  def each_row(&block)
+    @rows.each(&block)
+  end
+end
+```
+
+**Review question.** Can both implementations fulfill the same caller expectations, including empty input and relevant failures?
+
+<a id="po-06"></a>
+### 6. Acquiring Behavior Through Inheritance
+
+**Passages consulted.** Printed pp. 105, 139 (PDF pp. 130, 164).
+
+**Chapter summary.** Inheritance can share a stable algorithm across closely related specializations. Metz introduces a template method that calls a hook for the part that varies. This lets a subclass supply that part without repeating the shared sequence. Start from real variants so the common behavior is understood.
+
+**Example 1.** An illustrative shared exporter owns the sequence and delegates row formatting to a hook.
+
+```ruby
+class RowExport
+  def render(records)
+    records.map { |record| row_for(record) }
+  end
+
+  private
+
+  def row_for(record)
+    raise NotImplementedError, "An exporter must define row_for"
+  end
+end
+```
+
+**Example 2.** The specialization supplies row shape and leaves iteration with the superclass.
+
+```ruby
+class ClinicExport < RowExport
+  private
+
+  def row_for(clinic)
+    [clinic.code, clinic.name]
+  end
+end
+```
+
+**Review question.** Can a developer add a real subtype by implementing a small hook without understanding hidden ordering rules?
+
+<a id="po-07"></a>
+### 7. Sharing Role Behavior with Modules
+
+**Passages consulted.** Printed pp. 141, 162 (PDF pp. 166, 187).
+
+**Chapter summary.** A module lets unrelated hosts share behavior for the same role. Including it changes method lookup, so the host and module need a clear contract. Shared behavior is useful when all hosts can honor the expectations the caller relies on.
+
+**Example 1.** A role module defines a time-window check with visible host inputs.
+
+```ruby
+module TimeWindow
+  def covers?(time)
+    starts_at <= time && time < ends_at
+  end
+end
+```
+
+**Example 2.** A plain value supplies the two required methods. This fragment uses the role above.
+
+```ruby
+Availability = Data.define(:starts_at, :ends_at) do
+  include TimeWindow
+end
+```
+
+**Review question.** What does the role promise at the start and end of a window, and do all hosts honor it?
+
+<a id="po-08"></a>
+### 8. Combining Objects with Composition
+
+**Passages consulted.** Printed pp. 163, 188–190 (PDF pp. 188, 213–215).
+
+**Chapter summary.** Composition lets an object carry out its work using independently useful parts with clear contracts. Individual parts can be easier to understand and replace. The assembled flow still needs to show how those parts interact. Choose composition, inheritance or a shared role based on the actual relationship.
+
+**Example 1.** An illustrative report assembles a scoped query and renderer with distinct jobs.
+
+```ruby
+class ScheduleReport
+  def initialize(query:, renderer:)
+    @query = query
+    @renderer = renderer
+  end
+
+  def call(clinic:)
+    rows = @query.call(clinic: clinic)
+    @renderer.render(rows)
+  end
+end
+```
+
+**Example 2.** Build the operation where the choice of output format is understood.
+
+```ruby
+report = ScheduleReport.new(query: schedule_query, renderer: csv_renderer)
+csv = report.call(clinic: clinic)
+```
+
+**Review question.** Can a reader tell which component runs first, which record shape it supplies and what a renderer can assume?
+
+<a id="po-09"></a>
+### 9. Designing Cost-Effective Tests
+
+**Passages consulted.** Printed pp. 191, 215–216, 224–226, 240 (PDF pp. 216, 240–241, 249–251, 265).
+
+**Chapter summary.** A useful test protects a behavior at the place it is promised and remains stable when internal implementation changes. Metz distinguishes an internal query from an outgoing command whose effect matters. Shared role checks can reveal when a test double and caller drift away from the real collaborator.
+
+**Example 1.** A Minitest example observes a query's answer using fixtures with known scope.
+
+```ruby
+def test_report_only_counts_the_selected_clinic
+  report = schedule_query.call(clinic: east_clinic)
+
+  assert_equal 2, report.pending_count
+end
+```
+
+**Example 2.** A Rails test fragment observes a durable effect of an authorized action.
+
+```ruby
+assert_difference -> { follow_up.events.count }, 1 do
+  record_contact_attempt.call(follow_up: follow_up, observed_at: now)
+end
+```
+
+**Review question.** Could this test pass if the actual adapter breaks, or fail merely because a private helper was renamed?
