@@ -1,9 +1,11 @@
 # Writing React frontends for humans
 
-Rebuilt 2026-11-10. This source-linked edition replaces the earlier 50-topic synthesis. Full public access to a book is distinguished below from the specific passages actually consulted.
+Revised 2026-11-10. The source table identifies the editions and passages consulted. The task index connects them to React, JavaScript and browser decisions in Appointment Flow.
 
 <a id="start"></a>
 ## Start here
+
+Use the [task index](#router) for the immediate design decision. The [99 Bottles of OOP chapter reference](#bottles-js-chapters) covers all nine chapters of the supplied JavaScript edition with page references and examples.
 
 Pick one user action. Follow it from the screen to the state owner, event handler, request, Rails outcome, and visible result. Write down where a reader has to open unrelated files, guess at state, or infer what an error means. Use the entries below to address that concrete problem. After the change, trace the same action again and record any behavioral checks that ran.
 
@@ -11,11 +13,12 @@ This guide separates the source principle from its application to Appointment Fl
 
 ## What was read
 
-| Book | Public text consulted | Reader rating |
+| Book | Text consulted | Reader rating |
 | --- | --- | --- |
 | Marijn Haverbeke, *Eloquent JavaScript*, fourth edition (2024) | The author hosts the full edition. This guide uses passages in chapters 5, 8, 10, and 18, linked below. [Author's edition](https://eloquentjavascript.net/) | 4.14/5 from 3,261 ratings in the indexed Goodreads snapshot. The listing includes reviews from earlier editions, so treat the rating as evidence about the work. [Goodreads](https://www.goodreads.com/book/show/216522872-eloquent-javascript-4th-edition) |
 | Kyle Simpson, *You Don't Know JS Yet: Scope & Closures*, second edition (2020) | The author hosts the manuscript. This guide uses passages in chapters 6–8. [Author's manuscript](https://github.com/getify/You-Dont-Know-JS/tree/2nd-ed/scope-closures) | 4.31/5 from 98 ratings in the indexed Goodreads snapshot for the second-edition paperback. [Goodreads](https://www.goodreads.com/book/show/53253140) |
 | Ilya Grigorik, *High Performance Browser Networking* (2013) | The complete book is available on its official site. This guide uses the resource waterfall discussion in chapter 10 and the roundtrip discussion in chapter 13. [Official book](https://hpbn.co/) | 4.50/5 from 865 ratings in the indexed Goodreads snapshot for the work. [Goodreads](https://www.goodreads.com/book/show/18510298-high-performance-browser-networking) |
+| Sandi Metz, Katrina Owen and TJ Stankus, *99 Bottles of OOP*, second edition, JavaScript v2.0.0 (2020) | Selected passages from all nine chapters of the supplied 297-page PDF. [Chapter reference](#bottles-js-chapters) | 4.55/5 from 676 ratings in the indexed Goodreads snapshot. Goodreads aggregates editions of the work. [Goodreads](https://www.goodreads.com/book/show/54500642-99-bottles-of-oop) |
 
 Ratings describe reader reception in indexed listings. Live counts may differ. The chapters determine which ideas apply. React documentation supplies React-specific guidance, W3C materials supply accessibility guidance, RFC 9110 supplies retry semantics, and Playwright documentation supplies browser testing guidance. Each is identified below.
 
@@ -25,11 +28,14 @@ Ratings describe reader reception in indexed listings. Live counts may differ. T
 | Task | Read |
 | --- | --- |
 | Name an extraction, choose file boundaries, expose a hook interface | [F01](#f01), [F02](#f02), [F03](#f03) |
+| Decide whether to extract shared JavaScript behavior | [Simplicity](#bottles-js-01), [Concepts](#bottles-js-03), [Responsibilities](#bottles-js-05) |
+| Choose defaults, select a variant or compose collaborators | [Defaults](#bottles-js-04), [Variants](#bottles-js-06), [Factories](#bottles-js-07), [Dependencies](#bottles-js-08) |
 | Locate draft and selection state, derive display values, represent request progress | [F04](#f04), [F05](#f05), [F06](#f06) |
 | Submit an action, load data for a different selection, handle a late result | [F07](#f07), [F08](#f08) |
 | Interpret HTTP failures, keep drafts on rejection, distinguish ambiguous writes | [F09](#f09), [F10](#f10), [F11](#f11) |
 | Label forms, keep tables readable, verify desktop and motion behavior | [F12](#f12), [F13](#f13), [F14](#f14) |
 | Verify a browser interaction or investigate performance | [F15](#f15), [F16](#f16) |
+| Check JavaScript behavior before and after a refactor | [Behavior tests](#bottles-js-02), [Unit and integration checks](#bottles-js-09) |
 
 <a id="f01"></a>
 ### F01. Put the operation in the name
@@ -220,3 +226,294 @@ Use the actual screen's name and role. Add record or event assertions when the c
 ## Handoff
 
 Review the changed path with the [frontend rubric](Frontend-Code-Quality-Rubric.md). For work that crosses Rails, include the relevant [backend guide](Ruby-and-Rails-Coding-Guide.md) and [backend rubric](apex-human-code-quality-rubric-2026-11-06.md). Keep evidence from the source trace, executed checks, and human acceptance separate.
+
+<a id="bottles-js-chapters"></a>
+## 99 Bottles of OOP for JavaScript
+
+Sandi Metz, Katrina Owen and TJ Stankus. Second edition, JavaScript version 2.0.0, 2020. The supplied PDF has 297 pages. Printed page 1 is PDF page 15. The summaries draw on the cited passages in all nine numbered chapters.
+
+These examples apply the book's reasoning to JavaScript used by the frontend. They are original fragments with illustrative names. Use the [frontend task index](#router) for React state, browser behavior and testing. Add a class, factory or wrapper when its responsibility reduces what callers need to understand.
+
+- [1. Rediscovering Simplicity](#bottles-js-01)
+- [2. Test Driving Shameless Green](#bottles-js-02)
+- [3. Unearthing Concepts](#bottles-js-03)
+- [4. Practicing Horizontal Refactoring](#bottles-js-04)
+- [5. Separating Responsibilities](#bottles-js-05)
+- [6. Achieving Openness](#bottles-js-06)
+- [7. Manufacturing Intelligence](#bottles-js-07)
+- [8. Developing a Programming Aesthetic](#bottles-js-08)
+- [9. Reaping the Benefits of Design](#bottles-js-09)
+
+<a id="bottles-js-01"></a>
+### 1. Rediscovering Simplicity
+
+**Passages consulted.** Printed pp. 1, 8, 14–15, 21 (PDF pp. 15, 22, 28–29, 35).
+
+**Chapter summary.** The authors compare solutions that all produce the same output. The straightforward one reveals the business cases more clearly than the denser or more general designs. Judge a first implementation by what a reader can learn from it and the cost of changing it.
+
+**Example 1.** Give each result its own visible text.
+
+```js
+function saveFeedback(result) {
+  switch (result.kind) {
+    case "saved": return "Follow-up saved.";
+    case "conflict": return "Review the current follow-up.";
+    case "rejected": return result.message;
+    default: throw new Error(`Unknown save result: ${result.kind}`);
+  }
+}
+```
+
+**Example 2.** Use a small direct decision for the status of an illustrative list.
+
+```js
+function listStatus(rows, loading) {
+  if (loading) return "Loading follow-ups";
+  if (rows.length === 0) return "No open follow-ups";
+  return "Open follow-ups";
+}
+```
+
+**Review question.** Can you name the cases without reading several helpers or decoding a dense expression?
+
+<a id="bottles-js-02"></a>
+### 2. Test Driving Shameless Green
+
+**Passages consulted.** Printed pp. 22, 44–46, 50–51 (PDF pp. 36, 58–60, 64–65).
+
+**Chapter summary.** Start with an observable behavior and build a simple implementation in small steps. The book shows how comparing two related implementation results can let the same mistake pass on both sides. State the expected output independently so the test tells a future reader what should happen.
+
+**Example 1.** A pure function test names the empty state and states the expected result. It assumes the listStatus helper above.
+
+```js
+import assert from "node:assert/strict";
+
+assert.equal(listStatus([], false), "No open follow-ups");
+```
+
+**Example 2.** A conflict example names the user outcome directly. It assumes the saveFeedback helper above.
+
+```js
+import assert from "node:assert/strict";
+
+assert.equal(
+  saveFeedback({ kind: "conflict" }),
+  "Review the current follow-up.",
+);
+```
+
+**Review question.** Would these assertions still protect the behavior if the function's internal branches were reorganized?
+
+<a id="bottles-js-03"></a>
+### 3. Unearthing Concepts
+
+**Passages consulted.** Printed pp. 52, 59–60, 64–65, 73 (PDF pp. 66, 73–74, 78–79, 87).
+
+**Chapter summary.** The authors first rearrange working code to make a new requirement easier. They compare the closest cases, isolate a small difference and name the concept behind it. Keep an existing behavior check in place while making structural changes.
+
+**Example 1.** Start with two concrete cases that differ only by label. These examples assume urgent and routine are the only priority values.
+
+```js
+function summaryLine(row) {
+  if (row.priority === "urgent") return `${row.patientName} · Urgent`;
+  return `${row.patientName} · Routine`;
+}
+```
+
+**Example 2.** Once the difference is understood, name it. This alternative preserves both results.
+
+```js
+function priorityLabel(priority) {
+  return priority === "urgent" ? "Urgent" : "Routine";
+}
+
+function summaryLine(row) {
+  return `${row.patientName} · ${priorityLabel(row.priority)}`;
+}
+```
+
+**Review question.** Which real cases should change together, and what check would reveal that you combined two different rules?
+
+<a id="bottles-js-04"></a>
+### 4. Practicing Horizontal Refactoring
+
+**Passages consulted.** Printed pp. 74, 85–86, 106 (PDF pp. 88, 99–100, 120).
+
+**Chapter summary.** Apply the same small improvement to adjacent variants, keeping working intermediate states. The example introduces a default that makes an intermediate call valid, then removes it when all callers supply the value. The final arrangement reveals concepts that the earlier branch structure obscured.
+
+**Example 1.** A presentation helper uses a default with an intentional meaning for callers that omit it.
+
+```js
+function clinicLabel(clinic, { includeCode = false } = {}) {
+  if (!includeCode) return clinic.name;
+  return `${clinic.name} (${clinic.code})`;
+}
+```
+
+**Example 2.** Use an explicit input once every caller can say which view it needs.
+
+```js
+function appointmentSummary(row, { showTime }) {
+  return showTime ? `${row.patientName} · ${row.timeLabel}` : row.patientName;
+}
+
+const calendarSummary = appointmentSummary(row, { showTime: true });
+const rosterSummary = appointmentSummary(row, { showTime: false });
+```
+
+**Review question.** Which callers still rely on the default, and is omission a real supported choice?
+
+<a id="bottles-js-05"></a>
+### 5. Separating Responsibilities
+
+**Passages consulted.** Printed pp. 107, 116, 142 (PDF pp. 121, 130, 156).
+
+**Chapter summary.** The authors notice a group of methods repeatedly interpreting the same number and move that behavior together. This helps the caller ask a question without knowing how to interpret the underlying value. In frontend code, keep presentation decisions local and leave authorization and persisted state with their server owners.
+
+**Example 1.** Map a server-provided permission into display state. The browser uses this fact to render the control.
+
+```js
+function claimButtonState({ canClaim, claimBlockedReason }) {
+  return {
+    disabled: !canClaim,
+    explanation: canClaim ? null : claimBlockedReason,
+  };
+}
+```
+
+**Example 2.** Derive a local display label from an explicit record field.
+
+```js
+function assignmentLabel({ assignedStaffName }) {
+  return assignedStaffName ?? "Unassigned";
+}
+```
+
+**Review question.** If the rule for who may claim a record changes, which file owns that change and which code merely displays the answer?
+
+<a id="bottles-js-06"></a>
+### 6. Achieving Openness
+
+**Passages consulted.** Printed pp. 143, 146–148, 175–176 (PDF pp. 157, 160–162, 189–190).
+
+**Chapter summary.** The authors consolidate values that belong together, then move recurring variants behind a shared interface. This lets the new case supply its own behavior at the point where it differs. Their final example distinguishes correcting underlying domain facts from changing only the resulting text.
+
+**Example 1.** Group the view facts that change together for two client outcomes.
+
+```js
+function savePresentation(result) {
+  switch (result.kind) {
+    case "saved":
+      return { notice: "Saved", keepDraft: false };
+    case "conflict":
+      return { notice: "Review the current record", keepDraft: true };
+    default:
+      throw new Error(`Unsupported result: ${result.kind}`);
+  }
+}
+```
+
+**Example 2.** Apply the presentation result without decoding a formatted message. This fragment assumes the editor owns its draft.
+
+```js
+const presentation = savePresentation(saveResult);
+setNotice(presentation.notice);
+if (!presentation.keepDraft) {
+  clearDraft();
+}
+```
+
+**Review question.** Can the next variant supply its own behavior without adding parallel branches to multiple components?
+
+<a id="bottles-js-07"></a>
+### 7. Manufacturing Intelligence
+
+**Passages consulted.** Printed pp. 177, 180, 190 (PDF pp. 191, 194, 204).
+
+**Chapter summary.** The chapter compares ways to choose and construct a variant. A simple selection point makes the available cases visible. More dynamic selection changes the dependencies and adds indirection. Choose the amount of machinery that fits the number of real variants and who owns their selection.
+
+**Example 1.** Select from two known formatters in one place.
+
+```js
+function selectFormatter(format, { csv, json }) {
+  switch (format) {
+    case "csv": return csv;
+    case "json": return json;
+    default: throw new Error(`Unsupported report format: ${format}`);
+  }
+}
+```
+
+**Example 2.** Pass the selected formatter to a consumer that only needs the format contract.
+
+```js
+function renderReport(rows, formatRows) {
+  return formatRows(rows);
+}
+
+const formatRows = selectFormatter(selectedFormat, formatters);
+const reportBody = renderReport(reportRows, formatRows);
+```
+
+**Review question.** Does the code that uses a variant need to know how it was selected?
+
+<a id="bottles-js-08"></a>
+### 8. Developing a Programming Aesthetic
+
+**Passages consulted.** Printed pp. 191, 196, 206, 228 (PDF pp. 205, 210, 220, 242).
+
+**Chapter summary.** The authors use a sketch of possible variations to understand what needs to change. They identify the role that varies, separate creation from use and examine how much each collaborator needs to know. Treat the additional indirection as a cost to justify against an actual change.
+
+**Example 1.** Make the transport explicit when a save operation has independent callers or needs a substitute at its boundary. This transport accepts an object body and returns the decoded result.
+
+```js
+function makeFollowUpSaver({ request }) {
+  return function saveFollowUp({ id, note }) {
+    return request(`/follow-ups/${id}`, { method: "PATCH", body: { note } });
+  };
+}
+```
+
+**Example 2.** Assemble that operation where the transport is known. The caller still owns draft handling and feedback.
+
+```js
+const saveFollowUp = makeFollowUpSaver({ request: requestJson });
+const result = await saveFollowUp({ id: followUpId, note: draft });
+showSaveResult(result);
+```
+
+**Review question.** Does the extraction make a meaningful dependency easier to replace, or does it add a second place to understand one simple call?
+
+<a id="bottles-js-09"></a>
+### 9. Reaping the Benefits of Design
+
+**Passages consulted.** Printed pp. 229, 268–269 (PDF pp. 243, 282–283).
+
+**Chapter summary.** The final chapter revisits the tests after the design changes. Tests can explain the domain, reveal coupling and protect behavior across interchangeable collaborators. Choose which guarantees need focused tests and which need a real integration path. Keep the claims from those checks distinct.
+
+**Example 1.** A deterministic substitute checks the request that crosses the transport boundary. This fragment uses makeFollowUpSaver above.
+
+```js
+import assert from "node:assert/strict";
+
+const save = makeFollowUpSaver({
+  request: async (path, { body }) => {
+    assert.equal(path, "/follow-ups/7");
+    assert.deepEqual(body, { note: "Called clinic" });
+    return { kind: "saved" };
+  },
+});
+
+assert.deepEqual(await save({ id: 7, note: "Called clinic" }), { kind: "saved" });
+```
+
+**Example 2.** A browser-test fragment exercises visible success and reload using an existing server-backed fixture.
+
+```js
+await page.getByRole("button", { name: "Save follow-up" }).click();
+await expect(page.getByRole("status")).toHaveText("Follow-up saved.");
+await page.reload();
+await expect(page.getByText("Called clinic", { exact: true })).toBeVisible();
+```
+
+**Review question.** Which check verifies what the caller sends, and which check establishes that the real server persisted the update?
