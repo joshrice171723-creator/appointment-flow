@@ -13,7 +13,6 @@ ENV.update("DENTAL_DATABASE_URL" => app.to_s, "PMS_ADMIN_URL" => source.to_s,
 require_relative "../config/environment"
 require "active_support/testing/time_helpers"
 include ActiveSupport::Testing::TimeHelpers
-travel_to(Time.iso8601(ENV.fetch("SEED_AT")))
 load File.expand_path("setup.rb", __dir__)
 
 PG.connect(source.to_s) do |db|
@@ -66,6 +65,7 @@ Database.open do |db|
   db.exec("DROP SCHEMA desk CASCADE; DROP SCHEMA pms CASCADE")
   ActiveRecord::Base.connection_pool.schema_migration.delete_all_versions
   ActiveRecord::Base.connection_pool.migration_context.migrate
+  travel_to(Time.iso8601(ENV.fetch("SEED_AT")))
   import_seconds = Benchmark.realtime { PmsSnapshot.new.refresh }
   unchanged_import_seconds = Benchmark.realtime { PmsSnapshot.new.refresh }
   snapshot_payload_bytes = JSON.generate(PmsReplica.read).bytesize
