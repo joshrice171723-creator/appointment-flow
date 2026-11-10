@@ -16,7 +16,7 @@ class AppointmentsQuery
 
     current_visits = visits.chronological.with_messaging_context.to_a
     visit_ids = current_visits.map(&:id)
-    @issues = FollowUpIssue.open.where(visit_id: visit_ids).order(:id).group_by(&:visit_id)
+    @issues = FollowUpIssue.open.for_clinic(@clinic_id).where(visit_id: visit_ids).order(:id).group_by(&:visit_id)
     @pending_changes = visits.where(id: visit_ids).with_pending_pms_change.pluck(:id).to_set
     @opt_outs = OptOut.where(clinic_id: @clinic_id).pluck(:destination).to_set
     return calendar_visits(appointments, current_visits) if appointments

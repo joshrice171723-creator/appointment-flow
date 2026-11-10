@@ -34,7 +34,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_10_000002) do
     t.text "city"
     t.text "name", null: false
     t.text "phone"
-    t.string "state", limit: 2
+    t.column "state", "char(2)"
   end
 
   create_table "pms.patients", force: :cascade do |t|
@@ -60,7 +60,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_10_000002) do
     t.timestamptz "updated_at", null: false
     t.integer "version", default: 1, null: false
     t.index ["patient_id", "clinic_id"], name: "index_cases_on_patient_id_and_clinic_id", unique: true
-    t.check_constraint "state = ANY (ARRAY['attention'::text, 'progress'::text, 'resolved'::text])"
+    t.check_constraint "state = ANY (ARRAY['attention'::text, 'progress'::text, 'resolved'::text])", name: "chk_rails_46fed905eb"
   end
 
   create_table "desk.clinic_settings", primary_key: "clinic_id", force: :cascade do |t|
@@ -110,7 +110,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_10_000002) do
     t.bigint "message_id", null: false
     t.text "purpose", null: false
     t.bigint "visit_id", null: false
-    t.check_constraint "purpose = ANY (ARRAY['initial'::text, 'backup'::text, 'follow_up'::text, 'courtesy'::text])"
+    t.check_constraint "purpose = ANY (ARRAY['initial'::text, 'backup'::text, 'follow_up'::text, 'courtesy'::text])", name: "chk_rails_29f91aa2d9"
   end
 
   create_table "desk.messages", force: :cascade do |t|
@@ -128,8 +128,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_10_000002) do
     t.text "token", null: false
     t.index ["clinic_id", "created_at"], name: "message_clinic"
     t.index ["token"], name: "index_messages_on_token", unique: true
-    t.check_constraint "channel = ANY (ARRAY['SMS'::text, 'Email'::text])"
-    t.check_constraint "status = ANY (ARRAY['sent'::text, 'failed'::text])"
+    t.check_constraint "channel = ANY (ARRAY['SMS'::text, 'Email'::text])", name: "chk_rails_1f5567f27d"
+    t.check_constraint "status = ANY (ARRAY['sent'::text, 'failed'::text])", name: "chk_rails_c2fddf4f63"
   end
 
   create_table "desk.opt_outs", primary_key: ["clinic_id", "destination"], force: :cascade do |t|

@@ -126,7 +126,7 @@ The app uses Active Record models, plain Ruby services and serializers, esbuild,
 
 For case and calendar reply status, follow `Visit#latest_patient_reply` → `AppointmentSerializer` → `confirmationLabel` in `frontend/src/shared/format.js`. A recorded confirmation remains historical fact; an open reply review takes precedence in the displayed label. `declined_reply` identifies definite declines such as `NO` and `No, I can't make it`, separately from no response.
 
-`PmsSnapshot#refresh` owns the transaction for its lock, cached rows, and freshness timestamp. `RecordFollowUp` receives a case record and named action inputs inside the controller's transaction, after appointment reconciliation. Unexpected runner failures log the exception class, cause class, and source location; exception messages are omitted because they can contain patient text.
+`PmsSnapshot#refresh` owns the transaction for its lock, cached rows, and freshness timestamp. `RecordFollowUp` owns the staff action transaction and reconciles visits associated with that case before recording an outcome. Unexpected runner failures log the exception class, cause class, and source location; exception messages are omitted because they can contain patient text.
 
 ## Submission contents
 

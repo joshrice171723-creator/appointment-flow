@@ -107,7 +107,7 @@ Runtime models connect only to the application database. `PmsRecord` marks sourc
 
 The visit loader returns `Visit` models with related records preloaded. `ContactPolicy` owns adult/guarantor checks and returns a named `Recipient` value. Serializers format screen responses. Case and calendar queries use `Visit#latest_patient_reply` and `AppointmentSerializer` for shared reply fields, including `declined_reply`. Both screens use `confirmationLabel` from `frontend/src/shared/format.js`. An open review takes display precedence over a recorded confirmation without deleting that confirmation.
 
-Read actions call their queries directly. Staff requests check the scoped case before refreshing the source for final outcomes. The refresh commits independently. RecordFollowUp acquires the clinic lock and rechecks the case, staff assignment and clinic access. It reconciles the appointments, then locks and reloads the case before applying the requested outcome.
+Read actions call their queries directly. Staff requests check the scoped case before refreshing the source for final outcomes. The refresh commits independently. RecordFollowUp acquires the clinic lock and rechecks the case, staff assignment and clinic access. It reconciles visits associated with the case, then locks and reloads the case before applying the requested outcome.
 
 ReconcileAppointments owns visit revision changes and calls FollowUpWorkflow to close obsolete issues. FollowUpCase owns its version, owner and progress transition. A returned stale-case conflict commits reconciliation. A raised rejection rolls back reconciliation and any action writes. Both paths preserve the earlier successful source refresh.
 
@@ -127,5 +127,7 @@ Database setup: `bin/setup.rb` provisions accounts, calls `bin/setup_replica.rb`
 ## Reading the React code
 
 `requests.js` owns fetch, HTTP status interpretation, and response decoding. Only the API's explicit 409/422 error responses establish rejection; transport failures or malformed write results leave the outcome uncertain. `usePage` tracks reads separately from submissions, aborts obsolete reads, and does not repeat POSTs during recovery. A successful POST and its following GET have separate outcomes.
+
+Both staff URLs open the same patient workspace. `CaseDetailQuery` supplies the summary and verification fields, while `PatientWorkspaceHistory` pages clinic-scoped appointments, follow-up records, and activity. The appointment view combines source rows with tracked visit revisions and links history through recorded IDs. Message destinations come from the receipt. An issue reopen retains the previous resolution reference, and Operations counts the issue once in its current state.
 
 `FollowUpForm` owns its selected issue, outcome, and note. Refresh cannot silently replace the selected issue with another appointment. `ReplyForm` is keyed by receipt and owns its text. Patient/clinic/channel controls cannot switch the request target while a reply is pending. Server records remain authoritative; forms retain local text on rejection or uncertainty.
