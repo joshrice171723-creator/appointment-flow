@@ -1,27 +1,84 @@
 # Decisions
 
-
 ## PMS-related decisions
 
-Chose not to change anything on the PMS if you acquired a new clinic, you can't change their software, especially if it's online SaaS so I wanted to maintain that constraint for this project.
-Looking at the supplied DB, I can quickly see a couple of things that should be handled.
-1. Wireless phone free text: That's a red flag, I made sure the seed data would put a lot of junk here for testing this should be handled.
-2. Only message adults: If they are  under 18 direct the message to the responsible party. A 10 yr old might be afraid of the dentist and won't remind the parent lol and for other obvious reasons. If the birthdate is null we don't know if it's a child or an adult so don't send anything, make a task for the front desk to fix the birthdate instead.
-I also check that the responsible party is an adult and authorized in this system. A guarantor_id by itself isn't enough.
-3. Preferred language is often null: default to English also handle Spanish I could have done more but chose just 2 to demonstrate I see the issue there.
-4. Names are just Demo Patient for all and I used the ID along with it this decision is simply for easier reviewing by you guys I figured a bunch of random names might be more annoying to follow while hopping around.
+I chose to keep the practice management system (PMS) read-only. If you acquire a clinic, you may not be able to change its software, especially if it is online software as a service. I wanted to keep that constraint for this project, so the app has its own database and reads the separate dental database using the supplied tables.
 
-## I decided the project needed a human-readable coding rubric
+Looking at the supplied database, I saw a few things that needed to be handled.
 
-I went through the code myself because it's downright disrespectful to send this off and expect y'all to read it if I hadn't; plus, I need to be able to defend it. It worked, but it was the worst thing ever to read; it wasn't clean, not to my standards. My first approach was to ask for specific improvements. I decided the first approach wasn't good enough, so I had AI help me build a rubric for human readability, guided by people in the industry I respect, such as Sandi Metz. Back at WeInfuse, I used to quote a few of Sandi Metz’s programming mantras.
+1. **Free-text phone numbers.** That's a red flag. I made sure the seed data included formatting variations and junk so the app had to handle it.
+2. **Adult recipients.** If the patient is under 18, direct the message to the responsible adult. A child might be afraid of the dentist and never remind the parent. I also check that the adult is authorized in this system. A guarantor ID by itself isn't enough. If the birthdate is missing, don't guess the patient's age. Create a front-desk task to verify it.
+3. **Language.** When the preferred language is missing, default to English. I also handled Spanish. I chose two languages to demonstrate that I saw the issue without expanding the take-home further.
 
-What I changed after that:
+## User-facing design choices
 
-1. I removed the email portal, demo clock, communication-cost reporting, feature-pilot/settings controls, Demo Tools section, and time-spent entry to keep this focused on confirmations and staff follow-up.
-2. I simplified it to one Rails app and two databases, with the PMS connection still SELECT-only.
-3. I replaced ordinary SQL with Active Record and kept the patient and appointment records intact instead of turning them into hashes early. That made the data easier to follow.
-4. I removed dead methods, unused CSS, and duplicate paths so there wasn't old code left to figure out.
+My design principle is "Know at a glance, and understand in a click."
 
+The assignment identifies three audiences, so I gave patients, front-desk staff, and operations leadership separate entrances. The reviewer can experience the workflow from each person's perspective.
+
+For front-desk staff, I organized the experience around three places.
+
+1. **Active work.** What needs attention now, why it needs attention, and who owns it. Claiming an item moves it to In progress so teammates can avoid duplicate calls.
+2. **Resolved.** What has been handled, including the outcome and who resolved it.
+3. **Appointments.** A date-based view of the schedule, patient replies, confirmation status, and the outcome recorded in the PMS.
+
+I kept the cards brief so staff can scan the queue quickly. Clicking a card reveals the conversation, appointment details, and activity history needed to act.
+
+## Keeping the scope in proportion
+
+I used AI to explore a bigger version first, then cut it back for the take-home. Y'all asked for proportion, so I went through what I'd built and asked what each person actually needed to do.
+
+1. **Front desk.** I cut time tracking but kept more detail here because staff would use it throughout the day. If a patient replies NO, staff need to read the reply and know whether someone else is handling it. That's why I kept the work queue, case ownership, and follow-up history.
+2. **Leadership.** I removed communication-cost reporting and on-time arrival metrics. I kept the clinic comparison and the appointment outcomes we could actually show. If the page feels sparse, that was deliberate. I wanted someone to get the big picture quickly.
+3. **Patients.** I removed the email portal. It added another place for the patient to go when a reply could do the job. I kept replies simple and gave the front desk a way to handle anything that needed a person.
+4. **The person reviewing this.** I kept the interactive demo to two clinics and removed the demo clock, feature-pilot/settings controls, and Demo Tools section. I wanted y'all to follow a reminder, a patient reply, and a front-desk follow-up without working through extra screens.
+
+## Demo data and scale
+
+I used the same Demo Patient name with the actual database ID so the reviewer can follow the same person across screens. I thought a bunch of random names would make that harder.
+
+I kept the larger workload in a separate benchmark. It uses 60 locations with 4,000 appointments a day over 14 operating days, or 56,000 appointments total. It checks a 4,000-message batch and verifies that running it again does not send duplicates. The sender is simulated, so this measures application and database work.
+
+## Assumptions
+
+1. **Appointment status.** The supplied status field has no explicit canceled value. Based on "Sometimes staff break the old appointment and create a new one instead," I treated **unscheduled** as canceled and **broken** as rescheduled. These are demo assumptions.
+2. **Staffing.** The demo assumes clinics are staffed Monday through Saturday.
+3. **Messaging permission.** Permission is granted until revoked.
+
+## When the messages go out
+
+1. **Daily sending.** Messages go out at 10 AM in the clinic's own time zone, with same-day catch-up before 6 PM. If a whole day is missed, the next daily run can catch up before the appointment starts. I combine overdue steps into one message. That can mean sending the day-before reminder on the appointment day if it has not started yet. I'd rather send one useful reminder late than skip it because the system was down.
+2. **Seven days before.** Send the first request by text. If text cannot be used, use email instead.
+3. **Six days before.** If nobody answered the text, send an email. If they already responded, skip it to avoid another message and its cost.
+4. **Three days before.** If there is still no reply or confirmation, send another request.
+5. **One day before.** Send a short courtesy reminder to confirmed patients without asking for another reply. Ask unconfirmed patients to confirm. Agreeing to come and remembering to come are two different things.
+6. **Replies needing a person.** If a patient replies with a problem, stop the automatic messages and send the work to the front desk.
+
+## Contact permissions and message content
+
+- I keep text and email permissions separate. If one channel is unavailable, use the other permitted channel. If a patient texts STOP, that clinic does not text that number again.
+- Messages contain the clinic, date, and time. I left out patient names, procedures, and links to limit the information sent.
+
+## Matching a reply to the right appointment
+
+A short yes can confirm an appointment only when it clearly matches one appointment. If the same phone number covers more than one patient or appointment, I don't guess. That goes to the front desk. So do NO, "yes but call me," and unclear replies.
+
+I could use AI for reply interpretation, and I would probably use JEV in that case. For this take-home, I chose programmatic checks. Anything beyond a recognized affirmative reply gets reviewed.
+
+If the appointment time changes, the old confirmation no longer counts. The patient has to confirm the new time. A provider or appointment-length change leaves the confirmation in place because the agreed time has not changed.
+
+Saying yes is not the same as showing up. The leadership numbers keep those separate. A yes records confirmation. The PMS status records the appointment outcome.
+
+## Vendor choice
+
+For real sending, I would start with Twilio for text messages and Amazon SES for email.
+
+- Twilio says SendGrid is not a HIPAA-eligible service and that it cannot sign a business associate agreement (BAA) for SendGrid. It says customers should not use SendGrid for protected health information. [SendGrid policy](https://www.twilio.com/docs/sendgrid/ui/account-and-settings/hipaa-compliant)
+- Amazon SES is on AWS's HIPAA-eligible services list. Using it for protected health information requires an AWS BAA and appropriate configuration. [AWS eligibility and requirements](https://aws.amazon.com/compliance/hipaa-eligible-services-reference/)
+
+Before using them for real, somebody needs to check Apex's contracts, pricing, and BAA requirements, including replies and logs as well as outgoing messages.
+
+Cost matters here. At 4,000 appointments a day, the messages add up fast, especially if this grows to more than 1,000 locations. I've seen a small feature turn into a large vendor bill at WeInfuse. I think Dynamsoft's PDF-scanning work was one example, but it has been a couple of years, so I would want to verify that memory before relying on the specific example. [Dynamsoft](https://www.dynamsoft.com/)
 
 ## Why I added a project-context map
 
@@ -29,95 +86,21 @@ Page 5 of the take-home assessment asks for clarity.
 
 > Clarity. Someone on our team could pick up your code and your notes next month and keep going.
 
-I added [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) so a reviewer can find the code, understand the choices I made, and see what changed.
+I added [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) to help the reviewer find the code, understand the choices I made, and see what changed.
 
-The map points to the notes and code already in the project.
+## Human-readable code and what this exercise helped me see
 
-## Why I changed the database setup to Rails migrations and Ruby seeds
+I went through the code myself because it's downright disrespectful to send this off and expect y'all to read it if I hadn't. I also need to be able to defend it. It worked, but it was the worst thing ever to read. It wasn't up to my standards. Asking AI for specific improvements was time-consuming and wasn't getting me far enough, so I had it help build a rubric for human readability, guided by people I respect, including Sandi Metz. Back at WeInfuse, I used to quote a few of her programming mantras.
 
-When I reviewed setup in RubyMine, I found that SQL scripts handled schema changes, upgrades, and demo data. I chose Rails migrations for schema changes and Ruby seeds for demo data so each had a clear place.
+After some time away from coding, I stepped back in and leaned heavily into AI. I've been working independently since incorporating it into my workflow. I focused on building AI systems, product behavior, and user experience without spending enough time reading the code underneath. I hadn't had the same need to hand it to teammates for review and maintenance. This assignment exposed that gap.
 
-The database changes now belong in versioned Rails migrations, and the example data is built in Ruby. The seeds still give the reviewer useful conversations, replies, and appointment history to explore. I didn't need to keep data or upgrade steps from older copies of this demo. This is a disposable take-home, and being able to rebuild it cleanly matters more than supporting those older copies.
+Given the full seven days allowed for the assessment, I used the remaining time to review the code and improve my evaluation harness and readability guide. I could have submitted a functional version earlier, but I wanted to spend that time on how another developer would understand and change it. That developer might be me a few months from now, and you should always be kind to your future self.
 
-Current setup keeps synthetic data in the replica seed and reads clinic settings and staff from configuration. Messages, replies, and follow-ups now come from the normal application workflows.
+The AI-assisted review and implementation history is recorded in [AI_USAGE.md](AI_USAGE.md).
 
-The separate dental database still follows the tables in the assignment. Our app still only reads that database. A little SQL remains where PostgreSQL needs it, such as creating database accounts and granting read-only access. The normal table definitions and demo data no longer depend on separate SQL files.
+## If I had another week
 
-## User facing Design choices
-
-My design principle is "Know at a glance, and understand in a click."
-
-The assignment identifies three audiences: patients, front-desk staff, and operations leadership. I gave each a separate entrance so the reviewer can experience the workflow from each person's perspective.
-For front-desk staff, I organized the experience around three places:
-1. Active work: What needs attention now. This is a work queue, rather than a list staff must interpret to figure out their next action. It shows the amount of work and why each item needs attention. Claiming an item moves it to In progress so teammates can see who owns it and avoid duplicate calls.
-2. Resolved: What has already been handled, including the outcome and who resolved it.
-3. Appointments: A date-based view of the schedule, patient replies, confirmation status, and the outcome recorded in the PMS.
-I kept the cards brief so staff can scan the queue quickly. Clicking a card reveals the conversation, appointment details, and activity history needed to act. The goal is to make the next action obvious while keeping its supporting information close by.
-
-## Keeping the scope in proportion
-
-I used AI to explore a bigger version first, then cut it back for the take-home. Y’all asked for proportion, so I went through what I’d built and asked what each person actually needed to do.
-
-1. Front desk. I cut a good amount here, including time tracking. I left more detail on the front desk because more people would use it throughout the day. If a patient replies NO, staff need to see why it’s in the queue, read the reply, and know whether someone else is already handling it. That’s why I kept the work queue, case ownership, and follow-up history.
-2. Leadership. I removed communication cost reporting and on-time arrival metrics. I kept the clinic comparison and the appointment outcomes we could actually show. If the page feels sparse, that was deliberate. I wanted someone to get the big picture quickly.
-3. Patients. I removed the portal I’d built for email reminders. It added another place for the patient to go when a reply could do the job. I kept replies simple and gave the front desk a way to handle anything that needed a person.
-4. The person reviewing this. I wanted y’all to be able to follow a reminder, a patient reply, and the front-desk follow-up without working through a bunch of extra screens. That also gave me a smaller codebase I could explain and defend.
-
-## Other decisions
-
-1. Chose not to send an email if they have already responded. reason $
-2. Even if they confirmed on day 7, I still sent a courtesy message as a reminder it's a separate message than the confirmation.
-3. I kept the interactive demo to two clinics so the reviewer would not have to work through a large list. However in test I benchmark 60 locations with 4000 appointments a day over 14 operating days, 56000 appointments total. The benchmark checks a 4000-message batch and that running it again does not send duplicates. The sender is simulated, so this measures the application and database work, not real vendor delivery.
-
-## Assumptions
-
-1. status TEXT: There is no canceled but based on "Sometimes staff break the old appointment and create a new one instead." It leads me to believe 'unscheduled' represents canceled and Broken represents rescheduled under a different appointment.
-2. "You may add your own tables, schemas, or databases": I made it clearly separated by using two separate DBs. I kept the exact one you provided and worked off that I wanted to keep any intended difficulty or gotchas in place like the real world would have.
-3. The demo assumes clinics are staffed Monday through Saturday.
-4. Permission is granted to message the patient until revoked.
-
-## When the messages go out
-
-1. The messages go out at 10 AM in the clinic's own time zone, with same-day catch-up before 6 PM. If a whole day gets missed, it can catch up at the next daily run before the appointment starts. If more than one step is due, I combine them into one message instead of sending a pile of missed reminders. That can mean sending the day-before reminder on the appointment day if it has not started yet. I would rather send one useful reminder late than skip it because the system was down.
-2. 7 days before: send the first request by text. If text can't be used, use email instead.
-3. 6 days before: if nobody answered the text, send an email. If they already responded, no email.
-4. 3 days before: if still no answer and not confirmed, send another request.
-5. 1 day before: if they already confirmed, send a short reminder and don't ask for a reply. If they have not confirmed, ask again.
-6. If a patient replies with a problem, the automatic messages stop and the front desk handles it.
-7.  A patient who confirms early does not get the day 6 or day 3 requests, they still get the day 1 reminder because agreeing to come and remembering to come are two different things.
-
-## Regarding contact permissions
-
-1. I keep permission separate for text and for email. If one channel is not allowed, use the other one if it is allowed. If a patient texts STOP, that clinic does not text that number again.
-2. The messages only say the clinic, the date, and the time. No patient names, no procedures, no links. I would rather send less and be safe.
-3. There was an online portal that went with the emails but I removed it started feeling like I was over engineering this.
-
-## Matching a reply to the right appointment
-
-A short yes can confirm an appointment, but only if it clearly matches one appointment. If the same phone number covers more than one patient or more than one appointment, I don't guess, that goes to the front desk. Same with no, same with "yes but call me" you could use AI here and I would probably use JEV in this case but for this take home assignment I stuck with just checking it programmatically, anything that isn't specifically a version of yes and nothing added to that yes gets looked at.
-If the appointment time changes, the old confirmation does not count anymore, the patient has to confirm the new time. If only the provider or the length of the appointment changes, the confirmation still counts because the time they agreed to did not change.
-Saying yes is not the same as showing up. The leadership numbers keep those separate. A yes means they confirmed. The PMS status says what actually happened with the appointment.
-
-## Vendor choice
-
-For real sending, I would start with Twilio for text messages and Amazon SES for email.
-Here is why
-Twilio SendGrid email is not HIPAA eligible. Twilio explicitly says it cannot sign BAAs for SendGrid and customers should not use it for PHI. Adding encryption yourself does not change its eligibility
-Amazon SES	Is on AWS's HIPAA-eligible services list. Using it for PHI requires an AWS BAA and appropriate configuration
-Before using them for real, somebody needs to check Apex's contracts, the pricing, and the BAA side of it, including the replies and the logs, not just the sending. Cost is a real issue here. At 4000 appointments a day the messages add up fast and a system like this can end up costing a lot, especially if we end up with 1000+ locations. I've run into this before where something that's very tiny at first glance can become a massive bill at WeInfuse https://www.dynamsoft.com/  I believe was an example of one that got out of hand related to pdf scanning its been a couple years don't quote me on that.
-
-## What this exercise helped me see and how I'm using this week
-
-This assignment helped me notice a piece I had been missing. I was checking whether things worked and spending time on functionality, but I wasn’t giving the same attention to how another developer would understand and maintain them. That went unnoticed because I hadn’t needed to hand the code to another human. This exercise brought me back to a part of development I’ve always cared about: the craft of writing code that someone else can pick up, follow, and enjoy working with. That someone might be me a few months from now, and you should always be kind to your future self.
-
-After some time away from coding, I stepped back in and leaned heavily into AI. Lately, I’ve been focused on building AI systems, making them more capable, and testing how far I could push them. I spent a lot of time on the product & user experience and the results I could see, without spending enough time slowing down and reading the code underneath. This assignment exposed a weakness in my current workflow.
-
-Given that this assessment allowed for a full seven days, I decided to use the remaining time to review everything with AI and upgrade my evaluation harness and human-readability rubric. I could have submitted a functional version earlier, but taking this time was important to me because I haven't worked on a team since incorporating AI into my workflow.
-
-Readable code affects how long it takes a teammate to review a change, investigate a problem, or add a feature. I used the time to build a repeatable way to check that the code I hand off is easy to follow and change.
-
-## If I had another week I would
-
-1. I’d use the extra week to make this smaller. Y’all specifically asked for proportion, so I’d go back through the code, screens, and notes and cut what doesn’t need to be there
+1. **Make this smaller.** Y'all specifically asked for proportion. I'd go back through the code, screens, and notes and cut what doesn't need to be there.
+2. **Refine the coding guide.** I used books like *Eloquent Ruby*, *Practical Object-Oriented Design in Ruby*, and *99 Bottles of OOP* to give the readability review a foundation. The current guide is too large. I'd go through the books chapter by chapter myself, cherry-pick the principles I want in my workflow, and check the older advice against current Ruby and Rails practices. Some guidance may need updating or may simply not fit how I want to build. I want a smaller guide where I understand and can explain why each rule earned its place.
 
 I also want to thank y'all for this exercise. It helped me identify something worth improving in how I work.
