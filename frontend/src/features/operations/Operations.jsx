@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import ClinicComparison from './ClinicComparison';
 import { usePage } from '../../shared/usePage';
 import { Frame } from '../../shared/ui';
@@ -33,11 +33,9 @@ const followUpGroups = [
     ['invalid_phone', 'Visits with an invalid phone number on file'],
     ['guardian_visits', 'Visits with a reminder sent to an authorized adult'],
   ]],
-  ['Patient replies', 'Counts replies sent to the front desk and YES replies asking for a call. The last row shows how many of those callback requests created front-desk work.', [
+  ['Patient replies', 'Counts NO and YES-like replies sent to the front desk. The YES-like count includes replies asking for a call that were routed to staff.', [
     ['decline_replies', 'NO replies sent to front desk'],
     ['affirmative_review', 'YES-like replies sent to front desk'],
-    ['yes_call_replies', 'YES replies asking for a call'],
-    ['yes_call_with_follow_up', 'YES replies asking for a call that created front-desk work'],
   ]],
   ['Front-desk issues', 'Counts issue records by their latest state and reason. A visit can have multiple issues. Reopening changes an existing record.', [
     ['total', 'Issue records'],
@@ -51,6 +49,29 @@ const followUpGroups = [
     ['other', 'Other issues'],
   ]],
 ];
+
+function CountTooltip({ group, description }) {
+  const tooltipId = useId();
+  const [dismissed, setDismissed] = useState(false);
+
+  useEffect(() => {
+    function dismissOnEscape(event) {
+      if (event.key === 'Escape') setDismissed(true);
+    }
+    window.addEventListener('keydown', dismissOnEscape);
+    return () => window.removeEventListener('keydown', dismissOnEscape);
+  }, []);
+
+  return (
+    <span className="count-tooltip" onMouseEnter={() => setDismissed(false)}>
+      <button type="button" aria-label={`About ${group}`} aria-describedby={tooltipId}
+        onFocus={() => setDismissed(false)}>
+        <span aria-hidden="true">i</span>
+      </button>
+      <span id={tooltipId} role="tooltip" hidden={dismissed}>{description}</span>
+    </span>
+  );
+}
 
 export default function Operations() {
   const [selectedMonth, setSelectedMonth] = useState('');
@@ -179,10 +200,7 @@ export default function Operations() {
                           <th scope="rowgroup" colSpan={reminderClinics.length + 1}>
                             <div className="follow-up-group-heading">
                               <h3>{group}</h3>
-                              <details className="explanation">
-                                <summary aria-label={`About ${group}`}>About these counts</summary>
-                                <p>{description}</p>
-                              </details>
+                              <CountTooltip group={group} description={description} />
                             </div>
                           </th>
                         </tr>

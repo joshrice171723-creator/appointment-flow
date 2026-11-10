@@ -88,7 +88,7 @@ class ReplyTest < Minitest::Test
     assert_equal :decline, ReplyClassification.call("NO")
     assert_equal :decline, ReplyClassification.call("No, I can't make it")
     assert_equal :affirmative, ReplyClassification.call("YES")
-    assert_equal :call_request, ReplyClassification.call("YES, please call me")
+    assert_equal :review, ReplyClassification.call("YES, please call me")
     assert_equal :review, ReplyClassification.call("No problem, I'll be there.")
   end
 

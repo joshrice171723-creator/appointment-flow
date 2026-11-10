@@ -3,7 +3,6 @@ class OperationsQuery
   FOLLOW_UP_COUNTS = %w[
     missing_birthdate missing_phone invalid_phone guardian_visits contact no_response delivery
     patient ambiguous_reply other resolved open total decline_replies affirmative_review
-    yes_call_replies yes_call_with_follow_up
   ].freeze
 
   def self.call(now: Time.current, month: nil)
@@ -157,10 +156,6 @@ class OperationsQuery
     had_follow_up = event.case_id.present? || event.kind == "ambiguous_reply"
     counts["decline_replies"] += 1 if had_follow_up && classification == :decline
     counts["affirmative_review"] += 1 if had_follow_up && ReplyClassification.affirmative_lead?(text)
-    return unless classification == :call_request
-
-    counts["yes_call_replies"] += 1
-    counts["yes_call_with_follow_up"] += 1 if had_follow_up
   end
 
   def revision_key(record:, appointment_id:)

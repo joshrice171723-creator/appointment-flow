@@ -142,8 +142,38 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 6px 18px;
+  gap: 6px 10px;
+}
+
+.count-tooltip {
+  position: relative;
+}
+
+.count-tooltip button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  font: bold 14px Georgia, serif;
+}
+
+.count-tooltip [role='tooltip'] {
+  position: absolute;
+  z-index: 1;
+  top: 100%;
+  left: 0;
+  width: min(270px, 55vw);
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.85rem;
+  font-weight: 400;
+  visibility: hidden;
+}
+
+.count-tooltip:is(:hover, :focus-within) [role='tooltip']:not([hidden]) {
+  visibility: visible;
 }
 
 .follow-up-group-heading h3 {

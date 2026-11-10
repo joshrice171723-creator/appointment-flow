@@ -59,9 +59,9 @@ class ReportingTest < Minitest::Test
     assert_equal baseline.fetch("missing_phone"), counts.fetch("missing_phone")
     assert_equal baseline.fetch("invalid_phone") + 1, counts.fetch("invalid_phone")
     assert_operator counts.fetch("guardian_visits"), :>, 0
-    assert_equal 1, counts.fetch("yes_call_replies")
-    assert_equal 1, counts.fetch("yes_call_with_follow_up")
-    assert_operator counts.fetch("affirmative_review"), :>=, 1
+    refute counts.key?("yes_call_replies")
+    refute counts.key?("yes_call_with_follow_up")
+    assert_equal 1, counts.fetch("affirmative_review")
     assert_operator counts.fetch("total"), :>, counts.fetch("resolved")
   end
 
