@@ -30,6 +30,10 @@ class ReplicaSeed
     new(now).load
   end
 
+  def self.patient_name(id)
+    { first_name: "Demo Patient", last_name: "Patient ##{id}" }
+  end
+
   def self.backfill_history(first_day:)
     Record.transaction do
       Clinic.find_each do |clinic|
@@ -53,7 +57,7 @@ class ReplicaSeed
         patients = visits.map do |visit|
           id = visit.fetch(:patient_id)
           number = visit.fetch(:start_at).to_date.jd % 1500 * HOURS.length + id % 10
-          { id: id, first_name: "Demo", last_name: "Patient", birthdate: Date.new(1990, 1, 1),
+          { id: id, **patient_name(id), birthdate: Date.new(1990, 1, 1),
             wireless_phone: format("(737) 555-%04d", 2000 + number),
             email: "patient.#{id}@example.test", preferred_language: "en" }
         end
@@ -141,7 +145,7 @@ class ReplicaSeed
     [190, 191].each { |id| patients[id] = 1 }
     rows = patients.sort.map.with_index do |(id, clinic_id), index|
       {
-        id: id, first_name: "Demo", last_name: "Patient", birthdate: Date.new(1990, 1, 1),
+        id: id, **self.class.patient_name(id), birthdate: Date.new(1990, 1, 1),
         wireless_phone: format("(%s) 555-%04d", clinic_id == 1 ? "737" : "602", 1000 + index),
         email: "patient.#{id}@example.test", preferred_language: "en", guarantor_id: nil
       }

@@ -230,7 +230,7 @@ export default function Operations() {
       {contactHolds.length > 0 && (
         <section className="panel">
           <h2>Contact holds · {monthName(month)}</h2>
-          <p>These counts show issues that were opened, even after the patient record was corrected.</p>
+          <p>A recorded appointment outcome can close a hold for that visit. Patient details in the practice management system stay read-only.</p>
           <div className="table-wrap" role="region" aria-label="Contact holds by reason" tabIndex={0}>
             <table>
               <thead>
@@ -238,7 +238,7 @@ export default function Operations() {
                   <th scope="col">Clinic</th>
                   <th scope="col">Reason</th>
                   <th scope="col">Still open</th>
-                  <th scope="col">Reminder channel restored</th>
+                  <th scope="col">Appointment outcome recorded</th>
                   <th scope="col">Resolved another way</th>
                 </tr>
               </thead>
@@ -248,7 +248,7 @@ export default function Operations() {
                     <td>{clinic}</td>
                     <th scope="row">{contactHoldLabels[reason] || contactHoldLabels.other}</th>
                     <td>{counts.open}</td>
-                    <td>{counts.restored}</td>
+                    <td>{counts.appointment_outcome}</td>
                     <td>{counts.otherwise_resolved}</td>
                   </tr>
                 ))}

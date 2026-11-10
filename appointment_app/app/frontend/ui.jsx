@@ -200,7 +200,7 @@ export function FollowUpForm({ issues, page, version }) {
       </select>
       {recordsScheduleChange && (
         <p className="hint">
-          Make the change in the practice management system before saving it here.
+          This stops reminders for this appointment.
         </p>
       )}
       <label htmlFor="follow-up-note">What happened?</label>

@@ -29,11 +29,11 @@ The local assessment starts with a September 2026 baseline and an October 1 remi
 
 Operations reports individual messages sent, visits that received a matched reply, and visits patients confirmed by YES. Counts are grouped by appointment month. September has appointment outcomes without reminder activity.
 
-Setup replays corrected contact problems and handled replies for October appointments. It adds a smaller set of corrections for early November and creates unresolved examples on upcoming appointments. Corrected source details are stored in the synthetic PMS. Replay temporarily shows the earlier values in the app cache, then exercises the normal reminder and reply workflows with the corrected data. Operations separates current contact details from historical holds, including whether the reminder channel was restored.
+Setup generates named synthetic patients and appointment data in the PMS replica. It replays staff appointment outcomes for October and early November and creates open tasks on upcoming visits. The contact policy determines the task from the data and messaging rules. Recording an attempt leaves the task open. Confirming, rescheduling, or canceling records an outcome for that appointment in Appointment Flow. The PMS and its patient details remain read-only. Operations reports appointment outcomes recorded on contact holds separately from other closures.
 
 The assessment assumes messaging permission is granted until revoked. Import creates SMS/email grants for new patient/clinic pairs at messaging-enabled clinics and preserves revocations and opt-outs. The supplied PMS schema has no consent fields. Guardian authorization is separate and import never grants it automatically.
 
-Setup creates five appointments per open day, Monday–Saturday, with the previous month for comparison and upcoming visits through at least the next ten days. All patients are named Demo Patient with compact database IDs. Dates are set once. Past statuses are seeded directly. Future visits stay scheduled until the source changes; elapsed time alone does not establish attendance.
+Setup creates five appointments per open day, Monday–Saturday, with the previous month for comparison and upcoming visits through at least the next ten days. Synthetic patients appear as Demo Patient #ID. Dates are set once. Past statuses are seeded directly. Future visits stay scheduled until the source changes; elapsed time alone does not establish attendance.
 
 ## Automatic work
 

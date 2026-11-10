@@ -115,11 +115,11 @@ class OperationsQuery
       counts[issue.resolved_at ? "resolved" : "open"] += 1
       if issue.code == "contact"
         reason = CONTACT_REASONS.fetch(issue.reason, :other)
-        holds = row.fetch("contact_holds")[reason] ||= { "open" => 0, "restored" => 0, "otherwise_resolved" => 0 }
+        holds = row.fetch("contact_holds")[reason] ||= { "open" => 0, "appointment_outcome" => 0, "otherwise_resolved" => 0 }
         resolution = if !issue.resolved_at
           "open"
-        elsif issue.resolution_event&.body == ContactPolicy::CHANNEL_RESTORED
-          "restored"
+        elsif %w[confirmed rescheduled canceled].include?(issue.resolution_event&.kind)
+          "appointment_outcome"
         else
           "otherwise_resolved"
         end

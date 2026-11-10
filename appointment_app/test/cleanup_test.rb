@@ -30,12 +30,24 @@ class CleanupTest < Minitest::Test
         assert_equal ["contact", ContactPolicy::ISSUE_REASONS.fetch(:missing_phone)], issue.values_at("code", "reason")
         assert_nil flow.execute_sql_first_row("SELECT 1 FROM desk.message_items WHERE visit_id=$1", visit.id)
 
-        Patient.where(id: visit.patient_id).update_all(wireless_phone: "737-556-0456")
+        contact_issue = FollowUpIssue.find_by!(visit_id: visit.id, code: "contact")
+        follow_up = contact_issue.follow_up_case
+        staff = StaffMember.find(11)
+        source_before = visit.patient.attributes
+        RecordFollowUp.call(now: flow.now, follow_up: follow_up, staff_id: staff.id, staff_name: staff.name,
+          version: follow_up.version, outcome: "claim", issue_id: nil, note: nil)
+        RecordFollowUp.call(now: flow.now, follow_up: follow_up.reload, staff_id: staff.id, staff_name: staff.name,
+          version: follow_up.version, outcome: "attempted", issue_id: contact_issue.id, note: "Tried to reach the patient.")
+        assert_nil contact_issue.reload.resolved_at
+
+        RecordFollowUp.call(now: flow.now, follow_up: follow_up.reload, staff_id: staff.id, staff_name: staff.name,
+          version: follow_up.version, outcome: "confirmed", issue_id: contact_issue.id, note: "Confirmed in person.")
         flow.run(1)
-        corrected = FollowUpIssue.find_by!(visit_id: visit.id, code: "contact")
-        assert corrected.resolved_at
-        assert_equal ContactPolicy::CHANNEL_RESTORED, corrected.resolution_event.body
-        assert visit.messages.sent.exists?
+        assert contact_issue.reload.resolved_at
+        assert_equal "confirmed", contact_issue.resolution_event.kind
+        assert_equal source_before, Patient.find(visit.patient_id).attributes
+        assert_equal :no_contact, flow.contact_policy.hold_code(Visit.with_context.find(visit.id))
+        refute visit.messages.sent.exists?
       end
     end
   end

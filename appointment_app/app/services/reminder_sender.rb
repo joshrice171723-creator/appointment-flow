@@ -93,7 +93,7 @@ class ReminderSender
       @follow_ups.close_visit_follow_ups(visit, "The visit no longer needs a no-response follow-up.", codes: ["no_response"])
     end
     if blocker
-      @follow_ups.issue(visit, "contact", blocker)
+      @follow_ups.issue(visit, "contact", blocker) unless visit.confirmed_at
       return
     end
     if codes.include?("contact")

@@ -213,6 +213,7 @@ export default function Case() {
               {isActive && isAssignedToCurrentStaff && openIssues.length > 0 && (
                 <section className="panel action-panel">
                   <h2>Record follow-up</h2>
+                  <p>Record a contact attempt or appointment outcome here. The practice management system is read-only.</p>
                   <FollowUpForm
                     issues={openIssues}
                     page={page}

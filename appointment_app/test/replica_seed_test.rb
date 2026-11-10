@@ -28,7 +28,7 @@ class ReplicaSeedTest < Minitest::Test
         ReplicaSeed.load(now: now)
         patients = ReplicaSeed::Patient.order(:id).to_a
         assert_equal (1..patients.length).to_a, patients.map(&:id), seed_at
-        assert patients.all? { |patient| patient.first_name == "Demo" && patient.last_name == "Patient" }, seed_at
+        assert patients.all? { |patient| patient.first_name == "Demo Patient" && patient.last_name == "Patient ##{patient.id}" }, seed_at
 
         appointments = ReplicaSeed::Appointment.all.to_a
         appointments.group_by { |a| [a.clinic_id, a.start_at.to_date] }.each do |(_clinic, day), visits|
