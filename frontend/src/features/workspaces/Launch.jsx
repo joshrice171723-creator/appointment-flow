@@ -61,8 +61,7 @@ export default function Launch() {
         </section>
         <section className="workspace-card leadership-entry">
           <h2>Apex leadership</h2>
-          <p>Compare appointment outcomes by clinic.</p>
-          <p>No PHI. Aggregated data only.</p>
+          <p><strong>No PHI. Aggregated data only.</strong></p>
           <div className="entry-stat">
             <strong>
               {page.data?.reporting_clinic_count}
@@ -79,10 +78,7 @@ export default function Launch() {
         </section>
         <section className="workspace-card patient-entry">
           <h2>Patient</h2>
-          <p>
-            Read clinic reminders and reply by text or email.
-          </p>
-          <p>For internal demo use only. Simulates a patient’s phone and email.</p>
+          <p><strong>For internal demo use only.</strong> Simulates a patient’s phone and email.</p>
           <button
             className="primary wide"
             disabled={!page.canSubmit}
