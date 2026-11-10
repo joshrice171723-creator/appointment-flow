@@ -17,7 +17,7 @@ class BoardCaseSerializer
       "Restricted data issue"
     end
 
-    @entry.attributes.slice("id", "state", "due_at").merge(
+    @entry.attributes.slice("id", "patient_id", "state", "due_at").merge(
       "owner" => @entry.owner&.name,
       "name" => patient_available ? @entry.patient.display_name : "Patient mapping needs review",
       "reason" => reason,

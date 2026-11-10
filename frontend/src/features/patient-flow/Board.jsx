@@ -20,7 +20,7 @@ function WorkCard({ followUp, clinic }) {
     && followUp.reason !== followUp.latest;
 
   return (
-    <a className="work-card" href={'/work/' + followUp.id}>
+    <a className="work-card" href={'/patient-details/' + followUp.patient_id}>
       <div className="card-top">
         <div className="actions">
           {isResolved ? (

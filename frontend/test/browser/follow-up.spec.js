@@ -1,27 +1,68 @@
 const { test, expect } = require('@playwright/test');
 
+test('board opens the patient workspace and sends follow-up actions to the case', async ({ page }) => {
+  const staff = { id: 1, name: 'Front desk' };
+  const clinic = { id: 1, name: 'Austin', timezone: 'America/Chicago' };
+  const followUp = { id: 901, patient_id: 77, state: 'attention', name: 'Demo Patient 77', version: 1 };
+  const issues = [
+    { id: 1, appointment_id: 100, reason: 'First open item' },
+    { id: 2, appointment_id: 200, reason: 'Second open item' },
+  ];
+  await page.route('**/api/board?*', (route) => route.fulfill({ json: { clinic, staff, cases: [followUp] } }));
+  await page.route('**/api/patient-details/77', (route) => route.fulfill({
+    json: { case: followUp, clinic, staff, person: { id: 77, name: followUp.name }, details: [], issues },
+  }));
+  await page.route('**/api/patient-details/77/history?*', (route) => route.fulfill({ json: { rows: [], next_cursor: null } }));
+  await page.route('**/api/work/901', (route) => {
+    if (route.request().postDataJSON().outcome === 'claim') {
+      Object.assign(followUp, { state: 'progress', owner_id: staff.id, version: 2 });
+    }
+    return route.fulfill({ json: { message: 'Follow-up saved.' } });
+  });
+
+  await page.goto('/front-desk?clinic=1');
+  await page.getByRole('link', { name: /Demo Patient 77/ }).click();
+  await expect(page).toHaveURL(/\/patient-details\/77$/);
+  await expect(page.getByText('First open item', { exact: true })).toBeVisible();
+  await expect(page.getByText('Second open item', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Claim work' }).click();
+  await page.getByLabel('Result').selectOption('attempted');
+  await page.getByLabel('Follow-up item').selectOption('2');
+  await page.getByLabel('What happened?').fill('Left a voicemail.');
+  const save = page.waitForRequest((request) => request.url().endsWith('/api/work/901') && request.method() === 'POST');
+  await page.getByRole('button', { name: 'Save follow-up' }).click();
+  expect((await save).postDataJSON()).toEqual({ outcome: 'attempted', issue: '2', note: 'Left a voicemail.', version: 2 });
+});
+
 test('resolved follow-ups keep their outcome and readable activity history', async ({ page }) => {
   const resolution = { kind: 'confirmed', actor: 'Front desk', reason: 'Patient confirmed by phone.' };
-  const followUp = { id: 901, state: 'resolved', name: 'Resolved fixture', owner: 'Front desk', visits: 1, resolution };
+  const followUp = { id: 901, patient_id: 77, state: 'resolved', name: 'Resolved fixture', owner: 'Front desk', visits: 1, resolution };
   await page.route('**/api/board?*', async (route) => {
     const response = await route.fetch();
     const data = await response.json();
     data.cases = [followUp];
     await route.fulfill({ response, json: data });
   });
-  await page.route('**/api/work/901', (route) => route.fulfill({
+  await page.route('**/api/patient-details/77', (route) => route.fulfill({
     json: {
       case: followUp,
+      person: { id: 77, name: followUp.name },
+      details: [],
       clinic: { id: 1, name: 'Austin', timezone: 'America/Chicago' },
       staff: { name: 'Front desk' },
-      history: [{
+    },
+  }));
+  await page.route('**/api/patient-details/77/history?*', (route) => route.fulfill({
+    json: {
+      next_cursor: null,
+      rows: new URL(route.request().url()).searchParams.get('section') === 'activity' ? [{
         id: 1,
         entry_type: 'event',
         kind: 'confirmed',
         actor: resolution.actor,
         body: resolution.reason,
         created_at: '2026-11-05T16:00:00Z',
-      }],
+      }] : [],
     },
   }));
   await page.goto('/');

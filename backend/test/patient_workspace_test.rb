@@ -16,6 +16,11 @@ class PatientWorkspaceTest < Minitest::Test
 
   def test_both_entries_load_the_same_patient_workspace
     entry = FollowUpCase.for_clinic(1).where(patient_id: ContactProfilesQuery.scope(1).select(:id)).first!
+    get "/api/board", clinic: 1
+    assert last_response.ok?, last_response.body
+    card = JSON.parse(last_response.body).fetch("cases").find { |row| row.fetch("id") == entry.id }
+    assert_equal entry.patient_id, card.fetch("patient_id")
+
     get "/api/work/#{entry.id}"
     assert last_response.ok?, last_response.body
     from_case = JSON.parse(last_response.body)
