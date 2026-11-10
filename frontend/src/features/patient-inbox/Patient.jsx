@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { MAX_REPLY_LENGTH } from '../constants';
-import { usePage } from '../usePage';
-import { Frame } from '../ui';
-import { formatInstant } from '../format';
+import { MAX_REPLY_LENGTH } from '../../shared/constants';
+import { usePage } from '../../shared/usePage';
+import { Frame } from '../../shared/ui';
+import { formatInstant } from '../../shared/format';
 
 function sameTextConversation(first, second) {
   return first.sender === second.sender && first.destination === second.destination;

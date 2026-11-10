@@ -1,13 +1,13 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { path } from './constants';
-import Launch from './screens/Launch';
-import Board from './screens/Board';
-import Appointments from './screens/Appointments';
-import Case from './screens/Case';
-import Patient from './screens/Patient';
-import PatientDetails from './screens/PatientDetails';
-import Operations from './screens/Operations';
+import { path } from './shared/constants';
+import Launch from './features/workspaces/Launch';
+import Board from './features/patient-flow/Board';
+import Appointments from './features/appointments/Appointments';
+import Case from './features/follow-up/Case';
+import Patient from './features/patient-inbox/Patient';
+import PatientDetails from './features/patient-details/PatientDetails';
+import Operations from './features/operations/Operations';
 
 const screens = {
   '/appointments': Appointments,

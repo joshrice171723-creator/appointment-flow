@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { usePage } from '../usePage';
-import { Frame } from '../ui';
+import { usePage } from '../../shared/usePage';
+import { Frame } from '../../shared/ui';
 
 export default function Launch() {
   const page = usePage('/workspaces');

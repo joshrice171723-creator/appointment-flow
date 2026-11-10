@@ -12,7 +12,7 @@ docker compose up --build -d
 
 Open [Appointment Flow](http://localhost:8174/). First startup builds React, installs Ruby dependencies, creates both databases, and seeds dates relative to setup time. The one-time `setup` container exits successfully; `app`, `worker`, `redis`, and `db` stay running. Check startup with `docker compose ps -a` and `docker compose logs setup app worker`.
 
-Compose mounts `appointment_app/config/clinic-setup.example.json` for local clinic settings and staff. Set `CLINIC_SETUP_FILE` to a different host file before startup to use your own settings. Setup creates missing records. It preserves existing settings, staff, and workflow history.
+Compose mounts `backend/config/clinic-setup.example.json` for local clinic settings and staff. Set `CLINIC_SETUP_FILE` to a different host file before startup to use your own settings. Setup creates missing records. It preserves existing settings, staff, and workflow history.
 
 Only port 8174 is published, on loopback. PostgreSQL and Redis stay on the internal Docker network. Compose contains disposable local passwords. The running app receives only its app credential and the SELECT-only replica credential; provisioning credentials belong to setup and tests.
 
@@ -55,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 
 The launcher starts the Docker stack, including Sidekiq and Redis. Set `PORT` to choose a different web port.
 
-For Linux or WSL development outside Docker, install Ruby 3.4, Node.js, PostgreSQL 17, and Redis 7+. From `appointment_app/`, run `bundle install`, `npm ci`, `npm run build`, and `bundle exec ruby bin/setup.rb` with `APP_ADMIN_URL`, `PMS_ADMIN_URL`, `DENTAL_DATABASE_URL`, and `PMS_READER_URL` configured. Set `CLINIC_SETUP_FILE` to the absolute path of your clinic configuration. Then start Rails and the worker in separate terminals:
+For Linux or WSL development outside Docker, install Ruby 3.4, Node.js, PostgreSQL 17, and Redis 7+. From `frontend/`, run `npm ci` and `npm run build` to build browser assets into `backend/public/`. From `backend/`, run `bundle install` and `bundle exec ruby bin/setup.rb` with `APP_ADMIN_URL`, `PMS_ADMIN_URL`, `DENTAL_DATABASE_URL`, and `PMS_READER_URL` configured. Set `CLINIC_SETUP_FILE` to the absolute path of your clinic configuration. Then start Rails and the worker in separate terminals:
 
 ```sh
 bundle exec puma -t 1:5 -b tcp://127.0.0.1:8174
@@ -72,11 +72,11 @@ docker compose --profile test run --rm test
 
 The suite creates isolated databases ending in `_test` and freezes time only in tests. It checks the source schema and grants, seed dates, cadence, duplicate prevention, reply matching, guardian/consent rules, outages, source changes, follow-up history, and reporting. It does not modify the running demo's databases. After code changes, run `docker compose build` before testing.
 
-Native equivalent from `appointment_app/`: set `DENTAL_DATABASE_URL` to a disposable database ending in `_test`, set `APP_ADMIN_URL` and `PMS_READER_URL` for the same cluster, and run `ruby test/all.rb`. The app loads its locked gems through Bundler, and test setup provisions both isolated databases. Add `--verbose` to see each test's time.
+Native equivalent from `backend/`: set `DENTAL_DATABASE_URL` to a disposable database ending in `_test`, set `APP_ADMIN_URL` and `PMS_READER_URL` for the same cluster, and run `ruby test/all.rb`. The app loads its locked gems through Bundler, and test setup provisions both isolated databases. Add `--verbose` to see each test's time.
 
 ### Browser checks
 
-With the app running, from `appointment_app/`:
+With the app running, from `frontend/`:
 
 ```sh
 npm ci
@@ -96,33 +96,33 @@ This creates/replaces only `apex_scale_test` and `apex_scale_source_test`. It se
 
 ## Read the code
 
-| File in `appointment_app/` | Responsibility |
+| File from the repository root | Responsibility |
 | --- | --- |
-| `app/services/pms_replica.rb` | Only runtime connection to the SELECT-only source. |
-| `app/services/pms_snapshot.rb` | Transactional cache import. |
-| `app/jobs/reminder_job.rb`, `config/schedule.yml` | Sidekiq job, retries, and five-minute schedule. |
-| `app/services/reminder_runner.rb` | Automatic refresh, follow-up maintenance, daily batches. |
-| `app/services/reminder_flow.rb` | Reconciles visit revisions and owns the daily batch transaction. |
-| `app/services/reminder_sender.rb` | Applies recipient/schedule decisions and records fake deliveries and contact work. |
-| `app/services/reminder_schedule.rb` | Day 7, 6, 3, and 1 decisions. |
-| `app/services/receive_reply.rb` | Matches a sent receipt and recipient before confirming or requesting review. |
-| `app/services/contact_policy.rb` | Normalizes contact fields and selects an authorized adult. |
-| `app/models/visit.rb` | Converts clinic wall time and confirms only the current appointment revision. |
-| `app/services/follow_up_workflow.rb` | Opens, reopens, and closes follow-up issues. |
-| `app/models/`, `app/queries/`, `app/serializers/` | Records and relationships, screen reads, and explicit response fields. |
-| `app/controllers/desk_controller.rb` | Front-desk appointments, board, case details, and staff actions. |
-| `app/services/record_follow_up.rb` | Explicit staff-action inputs, ownership/version checks, and outcome recording. |
-| `app/frontend/screens/` | One React file per screen. |
-| `app/frontend/format.js` | Shared date formatting and confirmation/reply labels. |
-| `test/reply_test.rb` | Bounded reply fixtures: recipient matching, ambiguity, and review transitions. |
-| `test/contact_policy_test.rb` | Phone/email normalization and adult-recipient selection without a demo reset. |
-| `db/migrate/`, `db/schema.rb` | Versioned app database changes and the generated Rails schema. |
-| `db/seeds.rb`, `appointment_app/config/clinic-setup.example.json` | Import the source and provision configured clinic settings and staff. |
-| `db/replica/migrate/`, `db/replica/seeds.rb` | Reproduce the supplied source tables and create fake source records during setup only. |
+| `backend/app/services/pms_replica.rb` | Only runtime connection to the SELECT-only source. |
+| `backend/app/services/pms_snapshot.rb` | Transactional cache import. |
+| `backend/app/jobs/reminder_job.rb`, `backend/config/schedule.yml` | Sidekiq job, retries, and five-minute schedule. |
+| `backend/app/services/reminder_runner.rb` | Automatic refresh, follow-up maintenance, daily batches. |
+| `backend/app/services/reminder_flow.rb` | Reconciles visit revisions and owns the daily batch transaction. |
+| `backend/app/services/reminder_sender.rb` | Applies recipient/schedule decisions and records fake deliveries and contact work. |
+| `backend/app/services/reminder_schedule.rb` | Day 7, 6, 3, and 1 decisions. |
+| `backend/app/services/receive_reply.rb` | Matches a sent receipt and recipient before confirming or requesting review. |
+| `backend/app/services/contact_policy.rb` | Normalizes contact fields and selects an authorized adult. |
+| `backend/app/models/visit.rb` | Converts clinic wall time and confirms only the current appointment revision. |
+| `backend/app/services/follow_up_workflow.rb` | Opens, reopens, and closes follow-up issues. |
+| `backend/app/models/`, `backend/app/queries/`, `backend/app/serializers/` | Records and relationships, screen reads, and explicit response fields. |
+| `backend/app/controllers/desk_controller.rb` | Front-desk appointments, board, case details, and staff actions. |
+| `backend/app/services/record_follow_up.rb` | Explicit staff-action inputs, ownership/version checks, and outcome recording. |
+| `frontend/src/features/` | Route screens and their feature-specific components. |
+| `frontend/src/shared/format.js` | Shared date formatting and confirmation/reply labels. |
+| `backend/test/reply_test.rb` | Bounded reply fixtures: recipient matching, ambiguity, and review transitions. |
+| `backend/test/contact_policy_test.rb` | Phone/email normalization and adult-recipient selection without a demo reset. |
+| `backend/db/migrate/`, `backend/db/schema.rb` | Versioned app database changes and the generated Rails schema. |
+| `backend/db/seeds.rb`, `backend/config/clinic-setup.example.json` | Import the source and provision configured clinic settings and staff. |
+| `backend/db/replica/migrate/`, `backend/db/replica/seeds.rb` | Reproduce the supplied source tables and create fake source records during setup only. |
 
 The app uses Active Record models, plain Ruby services and serializers, esbuild, and one shared `usePage` hook. Internal workflows use model records; serializers define screen responses. Start with `ReminderSchedule` for timing, `ContactPolicy` for recipients, and `ReceiveReply` for reply handling. Rails migrations define the tables, and the replica seed creates synthetic PMS records. SQL remains for PostgreSQL database/account permissions, the bulk replica import, locks, the database clock, and the isolated scale fixture. Ordinary screens and workflow record operations use models. Full snapshot imports retain reporting history and guarantor-only patients. Measure the live dataset before designing bounded reads with explicit checks for missing tracked IDs.
 
-For case and calendar reply status, follow `Visit#latest_patient_reply` → `AppointmentSerializer` → `confirmationLabel` in `app/frontend/format.js`. A recorded confirmation remains historical fact; an open reply review takes precedence in the displayed label. `declined_reply` identifies a whole-message NO, separately from no response.
+For case and calendar reply status, follow `Visit#latest_patient_reply` → `AppointmentSerializer` → `confirmationLabel` in `frontend/src/shared/format.js`. A recorded confirmation remains historical fact; an open reply review takes precedence in the displayed label. `declined_reply` identifies a whole-message NO, separately from no response.
 
 `PmsSnapshot#refresh` owns the transaction for its lock, cached rows, and freshness timestamp. `RecordFollowUp` receives a case record and named action inputs inside the controller's transaction, after appointment reconciliation. Unexpected runner failures log the exception class, cause class, and source location; exception messages are omitted because they can contain patient text.
 
@@ -143,7 +143,7 @@ Controller responsibilities: `ApplicationController` shares request transactions
 
 First installation still starts with `docker compose up --build -d`, or the Windows launcher above. `bin/setup.rb` provisions the database accounts, runs the replica migrations and Ruby seed, then runs the app migrations and `db/seeds.rb`. PostgreSQL account creation and SELECT-only grants remain a small setup-only SQL step.
 
-For later app-table changes, from `appointment_app/` with the app database URL configured:
+For later app-table changes, from `backend/` with the app database URL configured:
 
 ```sh
 bundle exec ruby bin/rails generate migration DescribeYourChange

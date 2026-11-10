@@ -2,7 +2,7 @@
   "name": "appointment-flow",
   "private": true,
   "scripts": {
-    "build": "esbuild app/frontend/main.jsx --bundle --minify --outfile=public/application.js",
+    "build": "esbuild application=src/main.jsx flow=src/styles/flow.css --bundle --minify --outdir=../backend/public",
     "test:ui": "playwright test"
   },
   "dependencies": {

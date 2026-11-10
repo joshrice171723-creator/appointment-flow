@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { usePage } from '../usePage';
-import { Frame, IssuePill, ResolutionSummary } from '../ui';
-import { params, states, workSummary } from '../constants';
-import { formatWallTime } from '../format';
+import { usePage } from '../../shared/usePage';
+import { Frame, IssuePill, ResolutionSummary } from '../../shared/ui';
+import { params, states, workSummary } from '../../shared/constants';
+import { formatWallTime } from '../../shared/format';
 
 const resolutionLabels = {
   confirmed: 'Confirmed',

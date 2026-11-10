@@ -8,11 +8,11 @@ Five test classes call `ReminderFlow#restore_demo` in their per-test setup:
 
 | File | Tests that inherit the full-demo setup |
 | --- | ---: |
-| `appointment_app/test/flow_test.rb` | 23 |
-| `appointment_app/test/reporting_test.rb` | 9 |
-| `appointment_app/test/model_boundaries_test.rb` | 10 |
-| `appointment_app/test/cleanup_test.rb` | 5 |
-| `appointment_app/test/audit_test.rb` | 5 |
+| `backend/test/flow_test.rb` | 23 |
+| `backend/test/reporting_test.rb` | 9 |
+| `backend/test/model_boundaries_test.rb` | 10 |
+| `backend/test/cleanup_test.rb` | 5 |
+| `backend/test/audit_test.rb` | 5 |
 | Total | 52 |
 
 There are additional explicit resets in seed tests and cleanup paths. This includes small checks such as `CleanupTest#test_flow_uses_real_time`, which only needs to inspect the clock but inherits a complete demo rebuild.

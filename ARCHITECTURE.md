@@ -97,7 +97,7 @@ Reporting maps `complete` to completed, `broken` to rescheduled, and `unschedule
 | Current-revision confirmation and clinic wall-clock conversion | `app/models/visit.rb` |
 | Leadership counts and retained message history | `app/queries/operations_query.rb` |
 | Shared model/SQL transaction | `app/services/database.rb` |
-| Case/calendar reply presentation | `Visit#latest_patient_reply` → `AppointmentSerializer` → `app/frontend/format.js` |
+| Case/calendar reply presentation | `Visit#latest_patient_reply` → `AppointmentSerializer` → `frontend/src/shared/format.js` |
 | Bounded reply examples | `test/reply_test.rb` |
 
 For an appointment page, trace controller access checks → `AppointmentsQuery` → appointment/visit models → `AppointmentSerializer` → React. For reconciliation, trace `ReconcileAppointments#for_clinic` → `Appointment.needing_reconciliation` → `ReconcileAppointments#reconcile_appointment`. The old visit is retired under a database lock before a replacement revision is created. Patient, clinic, and time changes require a new confirmation; provider and duration edits do not.
@@ -105,7 +105,7 @@ For an appointment page, trace controller access checks → `AppointmentsQuery` 
 Runtime models connect only to the application database. `PmsRecord` marks source-cache models read-only for ordinary model writes, while the transactional importer uses bulk SQL to update that cache. `PmsReplica` reads the separate source using its SELECT-only role. The database session shares one connection between SQL and Active Record; provisioning uses a separate admin connection.
 
 
-The visit loader returns `Visit` models with related records preloaded. `ContactPolicy` owns adult/guarantor checks and returns a named `Recipient` value. Serializers format screen responses. Case and calendar queries use `Visit#latest_patient_reply` and `AppointmentSerializer` for shared reply fields, including `declined_reply`. Both screens use `confirmationLabel` from `app/frontend/format.js`. An open review takes display precedence over a recorded confirmation without deleting that confirmation.
+The visit loader returns `Visit` models with related records preloaded. `ContactPolicy` owns adult/guarantor checks and returns a named `Recipient` value. Serializers format screen responses. Case and calendar queries use `Visit#latest_patient_reply` and `AppointmentSerializer` for shared reply fields, including `declined_reply`. Both screens use `confirmationLabel` from `frontend/src/shared/format.js`. An open review takes display precedence over a recorded confirmation without deleting that confirmation.
 
 Read actions call their queries directly. Staff requests check the scoped case before refreshing the source for final outcomes. The refresh commits independently. RecordFollowUp acquires the clinic lock and rechecks the case, staff assignment and clinic access. It reconciles the appointments, then locks and reloads the case before applying the requested outcome.
 

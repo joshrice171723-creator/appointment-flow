@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { path } from '../constants';
-import { formatInstant } from '../format';
-import { Frame } from '../ui';
-import { usePage } from '../usePage';
+import { path } from '../../shared/constants';
+import { formatInstant } from '../../shared/format';
+import { Frame } from '../../shared/ui';
+import { usePage } from '../../shared/usePage';
 
 const inputTypes = { birthdate: 'date', wireless_phone: 'tel', email: 'email' };
 

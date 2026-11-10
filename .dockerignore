@@ -11,3 +11,7 @@ graft
 pms_api
 *.zip
 *.pdf
+
+backend/public/flow.css
+**/test-results
+**/playwright-report

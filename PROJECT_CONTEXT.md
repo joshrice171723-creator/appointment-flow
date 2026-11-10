@@ -25,7 +25,7 @@ Contributors should read [AGENTS.md](AGENTS.md) before making changes.
 | Why were these choices made? | [DECISIONS.md](DECISIONS.md) |
 | How was AI involved, and where did Josh challenge its work? | [AI_USAGE.md](AI_USAGE.md) |
 | What standard guides readability reviews? | [Human code-quality rubric](apex-human-code-quality-rubric-2026-11-06.md) |
-| Which paths reach which controller actions? | [Routes](appointment_app/config/routes.rb) |
+| Which paths reach which controller actions? | [Routes](backend/config/routes.rb) |
 | Where are the backend performance measurements? | [Test performance audit](TEST_PERFORMANCE_AUDIT.md) |
 
 ## Recent decisions worth understanding

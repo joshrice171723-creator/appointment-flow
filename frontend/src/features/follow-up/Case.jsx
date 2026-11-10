@@ -1,8 +1,8 @@
 import React from 'react';
-import { usePage } from '../usePage';
-import { Frame, IssuePill, ResolutionSummary, FollowUpForm } from '../ui';
-import { path, states, outcomes } from '../constants';
-import { formatInstant, formatWallTime, confirmationLabel } from '../format';
+import { usePage } from '../../shared/usePage';
+import { Frame, IssuePill, ResolutionSummary, FollowUpForm } from '../../shared/ui';
+import { path, states, outcomes } from '../../shared/constants';
+import { formatInstant, formatWallTime, confirmationLabel } from '../../shared/format';
 
 function sourceStatusLabel(issue) {
   if (issue.pms_status) return 'PMS status: ' + issue.pms_status;

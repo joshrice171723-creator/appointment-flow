@@ -20,7 +20,7 @@ services:
     <<: *app
     command: ["bundle", "exec", "ruby", "bin/setup.rb"]
     volumes:
-      - "${CLINIC_SETUP_FILE:-./appointment_app/config/clinic-setup.example.json}:/config/clinic-setup.json:ro"
+      - "${CLINIC_SETUP_FILE:-./backend/config/clinic-setup.example.json}:/config/clinic-setup.json:ro"
     environment:
       CLINIC_SETUP_FILE: /config/clinic-setup.json
       ASSESSMENT_REMINDERS_START: "${ASSESSMENT_REMINDERS_START-2026-10-01}"

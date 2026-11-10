@@ -12,12 +12,13 @@
 /.bundle/
 /log/
 /tmp/
-/appointment_app/node_modules/
-/appointment_app/public/application.js
-/appointment_app/.bundle/
-/appointment_app/log/
-/appointment_app/tmp/
+/frontend/node_modules/
+/backend/public/application.js
+/backend/public/flow.css
+/backend/.bundle/
+/backend/log/
+/backend/tmp/
 /pms_api/
 
-/appointment_app/test-results/
-/appointment_app/playwright-report/
+/frontend/test-results/
+/frontend/playwright-report/
