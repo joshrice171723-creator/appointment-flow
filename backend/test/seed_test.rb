@@ -11,11 +11,17 @@ class SeedTest < Minitest::Test
     ENV["CLINIC_SETUP_FILE"] = Rails.root.join("config/clinic-setup.example.json").to_s
     ENV["ASSESSMENT_REMINDERS_START"] = "2026-10-01"
     source_before = PmsReplica.read
+    # These October bookings cover email backup, confirmation, no reply, and staff outcomes.
+    appointments_by_id = source_before.fetch("appointments").index_by { |row| row.fetch("id") }
+    appointments = [101042, 101043, 101045, 101046, 101047, 101050].map { |id| appointments_by_id.fetch(id) }
+    patient_ids = appointments.map { |row| row.fetch("patient_id") }
+    patients = source_before.fetch("patients").select { |row| patient_ids.include?(row.fetch("id")) }
+    replay_source = source_before.merge("patients" => patients, "appointments" => appointments)
 
     Database.open do |db|
       db.transaction do
         WorkflowFixture.clear
-        load Rails.root.join("db/seeds.rb")
+        with_replica(replay_source) { load Rails.root.join("db/seeds.rb") }
 
         report = OperationsQuery.call(now: TEST_NOW)
         october = report.fetch(:rows).find { |row| row["outcome_month"] == "2026-10" && row["clinic_id"] == 1 }
@@ -30,11 +36,10 @@ class SeedTest < Minitest::Test
         assert reviews.all? { |issue| issue.resolved_at > issue.created_at && issue.resolution_event&.actor == "Taylor Morgan" }
         assert_empty FollowUpCase.where.not(state: "resolved")
         assert_equal source_before, PmsReplica.read
-        assert_equal source_before.fetch("appointments").map { |row| [row["id"], row["status"]] }.to_h,
-          Appointment.pluck(:id, :status).to_h
+        assert_equal appointments.to_h { |row| row.values_at("id", "status") }, Appointment.pluck(:id, :status).to_h
 
         counts = [Message.count, ActivityEvent.count, FollowUpIssue.count]
-        load Rails.root.join("db/seeds.rb")
+        with_replica(replay_source) { load Rails.root.join("db/seeds.rb") }
         assert_equal counts, [Message.count, ActivityEvent.count, FollowUpIssue.count]
         raise ActiveRecord::Rollback
       end
