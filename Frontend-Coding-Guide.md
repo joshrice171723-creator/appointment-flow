@@ -5,7 +5,7 @@ Revised 2026-11-10. The source table identifies the editions and passages consul
 <a id="start"></a>
 ## Start here
 
-Use the [task index](#router) for the immediate design decision. The [99 Bottles of OOP chapter reference](#bottles-js-chapters) covers all nine chapters of the supplied JavaScript edition with page references and examples.
+Use the [task index](#router) for the immediate design decision. [Current React practice](#react-practice) combines selected passages from *Learning React* and *The Road to learn React* with React.dev guidance. The [99 Bottles of OOP chapter reference](#bottles-js-chapters) covers all nine chapters of the supplied JavaScript edition with page references and examples.
 
 Pick one user action. Follow it from the screen to the state owner, event handler, request, Rails outcome, and visible result. Write down where a reader has to open unrelated files, guess at state, or infer what an error means. Use the entries below to address that concrete problem. After the change, trace the same action again and record any behavioral checks that ran.
 
@@ -13,12 +13,14 @@ This guide separates the source principle from its application to Appointment Fl
 
 ## What was read
 
-| Book | Text consulted | Reader rating |
+| Book | Text consulted | Selection evidence |
 | --- | --- | --- |
 | Marijn Haverbeke, *Eloquent JavaScript*, fourth edition (2024) | The author hosts the full edition. This guide uses passages in chapters 5, 8, 10, and 18, linked below. [Author's edition](https://eloquentjavascript.net/) | 4.14/5 from 3,261 ratings in the indexed Goodreads snapshot. The listing includes reviews from earlier editions, so treat the rating as evidence about the work. [Goodreads](https://www.goodreads.com/book/show/216522872-eloquent-javascript-4th-edition) |
 | Kyle Simpson, *You Don't Know JS Yet: Scope & Closures*, second edition (2020) | The author hosts the manuscript. This guide uses passages in chapters 6–8. [Author's manuscript](https://github.com/getify/You-Dont-Know-JS/tree/2nd-ed/scope-closures) | 4.31/5 from 98 ratings in the indexed Goodreads snapshot for the second-edition paperback. [Goodreads](https://www.goodreads.com/book/show/53253140) |
 | Ilya Grigorik, *High Performance Browser Networking* (2013) | The complete book is available on its official site. This guide uses the resource waterfall discussion in chapter 10 and the roundtrip discussion in chapter 13. [Official book](https://hpbn.co/) | 4.50/5 from 865 ratings in the indexed Goodreads snapshot for the work. [Goodreads](https://www.goodreads.com/book/show/18510298-high-performance-browser-networking) |
 | Sandi Metz, Katrina Owen and TJ Stankus, *99 Bottles of OOP*, second edition, JavaScript v2.0.0 (2020) | Selected passages from all nine chapters of the supplied 297-page PDF. [Chapter reference](#bottles-js-chapters) | 4.55/5 from 676 ratings in the indexed Goodreads snapshot. Goodreads aggregates editions of the work. [Goodreads](https://www.goodreads.com/book/show/54500642-99-bottles-of-oop) |
+| Alex Banks and Eve Porcello, *Learning React: Functional Web Development with React and Redux*, first edition (2017, second release 2018) | Supplied 350-page PDF. Selected passages on components, data transformations, state, effects, tests, routing and the server. [Current React practice](#react-practice) | Supplied edition requested for this guide. |
+| Robin Wieruch, *The Road to learn React*, supplied 2018 edition | Supplied 208-page PDF. Selected passages on composition, inputs, API reads, module boundaries, tests, refs and state. [Current React practice](#react-practice) | Supplied edition requested for this guide. |
 
 Ratings describe reader reception in indexed listings. Live counts may differ. The chapters determine which ideas apply. React documentation supplies React-specific guidance, W3C materials supply accessibility guidance, RFC 9110 supplies retry semantics, and Playwright documentation supplies browser testing guidance. Each is identified below.
 
@@ -28,13 +30,17 @@ Ratings describe reader reception in indexed listings. Live counts may differ. T
 | Task | Read |
 | --- | --- |
 | Name an extraction, choose file boundaries, expose a hook interface | [F01](#f01), [F02](#f02), [F03](#f03) |
+| Compose a screen, mount a root or keep rendering pure | [F17](#f17), [F18](#f18) |
 | Decide whether to extract shared JavaScript behavior | [Simplicity](#bottles-js-01), [Concepts](#bottles-js-03), [Responsibilities](#bottles-js-05) |
 | Choose defaults, select a variant or compose collaborators | [Defaults](#bottles-js-04), [Variants](#bottles-js-06), [Factories](#bottles-js-07), [Dependencies](#bottles-js-08) |
 | Locate draft and selection state, derive display values, represent request progress | [F04](#f04), [F05](#f05), [F06](#f06) |
+| Preserve row identity, reset an editor deliberately or focus an invalid field | [F19](#f19), [F20](#f20) |
+| Choose an effect, a reducer, context or a custom hook | [F21](#f21), [F23](#f23) |
 | Submit an action, load data for a different selection, handle a late result | [F07](#f07), [F08](#f08) |
 | Interpret HTTP failures, keep drafts on rejection, distinguish ambiguous writes | [F09](#f09), [F10](#f10), [F11](#f11) |
+| Scope URL and request results, then apply an accepted server outcome | [F22](#f22), [F24](#f24) |
 | Label forms, keep tables readable, verify desktop and motion behavior | [F12](#f12), [F13](#f13), [F14](#f14) |
-| Verify a browser interaction or investigate performance | [F15](#f15), [F16](#f16) |
+| Verify a browser interaction, check a transformation or investigate performance | [F15](#f15), [F16](#f16), [F25](#f25) |
 | Check JavaScript behavior before and after a refactor | [Behavior tests](#bottles-js-02), [Unit and integration checks](#bottles-js-09) |
 
 <a id="f01"></a>
@@ -222,6 +228,303 @@ Use the actual screen's name and role. Add record or event assertions when the c
 **Appointment Flow application.** Measure from opening the workspace to the list becoming useful under comparable settings and data. Separate network delay from browser rendering before proposing a cache or changing how requests run. The book's old protocol and browser examples supply historical context. Use current measurements for today's application.
 
 **Review.** Report the scenario, conditions, and observed bottleneck. For a claimed improvement, rerun the same scenario after the change.
+
+<a id="react-practice"></a>
+## Current React practice from both books
+
+Banks and Porcello's *Learning React: Functional Web Development with React and Redux* is the May 2017 first edition, February 2018 second release. Wieruch's *The Road to learn React* is the supplied 2018 PDF with the February 2018 changelog. In both PDFs printed page 1 is PDF page 15. The entries below identify the passages consulted and use original examples adapted for this project's React 19.1.1 setup.
+
+The books use class components and tooling from their publication period. For a change here, use the app's installed version and the relevant React.dev reference. The current documentation explains function components, hooks and their rules. Treat routing, state libraries, tooling changes and server rendering as separate design decisions with their own costs.
+
+<a id="f17"></a>
+### F17. Compose the screen around what it does
+
+**Book basis.** Banks and Porcello separate the description of a view from mounting it. Wieruch splits a search-and-results screen into components that receive the values and actions they need. *Learning React*, printed pp. 59, 62, 67, 81–83 (PDF pp. 73, 76, 81, 95–97). *The Road to learn React*, printed pp. 62, 66 (PDF pp. 76, 80).
+
+**Use today.** Start with the user action. Keep the screen's coordination visible and give a reusable or independently meaningful part explicit props. Let the root entry point own mounting. A client root uses `createRoot`. Hydration applies when React previously rendered the matching HTML on the server. See [Thinking in React](https://react.dev/learn/thinking-in-react), [createRoot](https://react.dev/reference/react-dom/client/createRoot), and [hydrateRoot](https://react.dev/reference/react-dom/client/hydrateRoot).
+
+A header receives two facts and leaves filtering and fetching with their owners.
+
+```jsx
+function FollowUpHeading({ clinicName, openCount }) {
+  return (
+    <header>
+      <h1>{clinicName}</h1>
+      <p>{openCount} open follow-ups</p>
+    </header>
+  );
+}
+```
+
+An entry-point fragment mounts an existing view into its known container.
+
+```jsx
+import { createRoot } from "react-dom/client";
+
+const container = document.getElementById("workspace-root");
+createRoot(container).render(<Workspace />);
+```
+
+**Review.** Read from the entry point through the screen. Which split removes a real detail from the reader's view? Which component owns the decision that selects the records?
+
+<a id="f18"></a>
+### F18. Keep render and state transformations pure
+
+**Book basis.** Banks and Porcello distinguish transformations that create new values from operations that change inputs. Wieruch derives a sorted display list from the data and the selected sort. *Learning React*, printed pp. 19, 22, 36, 38, 41 (PDF pp. 33, 36, 50, 52, 55). *The Road to learn React*, printed p. 169 (PDF p. 183).
+
+**Use today.** Rendering should calculate the UI from the current props, state and context. Treat those inputs as read-only. Derive a visible list while rendering when it is already available from the inputs. Put writes and external work at an event or synchronization boundary. Keep [F05](#f05)'s distinction between a displayed subset and a server total. See [Keeping Components Pure](https://react.dev/learn/keeping-components-pure) and [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect).
+
+Return a changed record in a new array and preserve the other records.
+
+```js
+function renameClinic(rows, clinicId, name) {
+  return rows.map((clinic) =>
+    clinic.id === clinicId ? { ...clinic, name } : clinic,
+  );
+}
+```
+
+Filter into a new array, then sort that array in place. The original rows stay intact.
+
+```js
+const sortedRows = rows
+  .filter((row) => row.status === "open")
+  .sort((a, b) => a.patientName.localeCompare(b.patientName));
+```
+
+**Review.** Would the same inputs describe the same screen on the next render? Check that the original array and changed record remain intact after a local transformation.
+
+Measure an expensive calculation before memoizing it. The calculation should produce the correct result when React discards the cache. See [useMemo](https://react.dev/reference/react/useMemo).
+
+<a id="f19"></a>
+### F19. Preserve identity through reorder and record changes
+
+**Book basis.** Both books map data into elements. Wieruch's list example connects a row and its interaction to an identifier. *Learning React*, printed pp. 67, 83 (PDF pp. 81, 97). *The Road to learn React*, printed pp. 20, 35 (PDF pp. 34, 49).
+
+**Use today.** Give list siblings stable keys from the records. Array positions can change after filtering, sorting or removal. A component's type, position and key affect whether its local state is preserved. Use a new editor key to reset local state when the product contract calls for a fresh draft for a different record. Decide what happens to unsaved work before making a reset automatic. See [Rendering Lists](https://react.dev/learn/rendering-lists) and [Preserving and Resetting State](https://react.dev/learn/preserving-and-resetting-state).
+
+Use the record ID where it is unique among the siblings.
+
+```jsx
+<ul aria-label="Open follow-ups">
+  {sortedRows.map((row) => (
+    <li key={row.id}>{row.summary}</li>
+  ))}
+</ul>
+```
+
+If the editor should start fresh after the user changes records, scope its local state to that record. This assumes the navigation flow has resolved any unsaved draft.
+
+```jsx
+<FollowUpEditor
+  key={JSON.stringify([clinicId, followUp.id])}
+  followUp={followUp}
+/>
+```
+
+**Review.** Sort and filter while a row owns editable state. Change clinics or records while a draft exists. Verify what stays with each record and what resets.
+
+<a id="f20"></a>
+### F20. Give an editable field one owner and use a ref for focus
+
+**Book basis.** Banks and Porcello pass values down and callbacks back to the state owner. Wieruch connects a controlled input to the displayed filter and uses a DOM reference for focus. *Learning React*, printed pp. 109, 130, 134 (PDF pp. 123, 144, 148). *The Road to learn React*, printed pp. 60, 148 (PDF pp. 74, 162).
+
+**Use today.** Keep a draft in the nearest component that coordinates it. Pass a consistent string value to a controlled text field and update that value in its change handler. Keep a DOM ref for imperative work such as focus. Associate the label and error with the field so keyboard users can find and correct it. See [Sharing State Between Components](https://react.dev/learn/sharing-state-between-components), [textarea](https://react.dev/reference/react-dom/components/textarea) and [Manipulating the DOM with Refs](https://react.dev/learn/manipulating-the-dom-with-refs).
+
+The parent supplies the draft and owns the change.
+
+```jsx
+function NoteField({ note, onNoteChange }) {
+  return (
+    <label>
+      Follow-up note
+      <textarea value={note} onChange={(event) => onNoteChange(event.target.value)} />
+    </label>
+  );
+}
+```
+
+Inside the form component, focus the field on a validation error. This fragment assumes the form renders the associated error text.
+
+```jsx
+const noteRef = useRef(null);
+
+function handleInvalidNote() {
+  setNoteError("Enter a follow-up note.");
+  noteRef.current?.focus();
+}
+
+<textarea
+  ref={noteRef}
+  id="follow-up-note"
+  aria-invalid={Boolean(noteError)}
+  aria-describedby={noteError ? "note-error" : undefined}
+/>;
+```
+
+**Review.** Follow input, save, rejection and reset to their owners. Check that a rejected save keeps the intended draft and brings the user to useful feedback.
+
+<a id="f21"></a>
+### F21. Put effects at synchronization boundaries
+
+**Book basis.** Banks and Porcello use component lifecycle methods to connect to timers, requests and other libraries. Wieruch introduces fetching and conditional rendering as the list comes from an API. *Learning React*, printed pp. 141–142, 159, 172 (PDF pp. 155–156, 173, 186). *The Road to learn React*, printed pp. 93, 113 (PDF pp. 107, 127).
+
+**Use today.** Name the external system and the conditions for starting and stopping synchronization. Keep dependencies aligned with the values the effect reads. Call ordinary hooks at the top level of a component or custom hook. A write requested by a user starts in its event handler, as in [F07](#f07). See [Lifecycle of Reactive Effects](https://react.dev/learn/lifecycle-of-reactive-effects), [Removing Effect Dependencies](https://react.dev/learn/removing-effect-dependencies), and [Rules of Hooks](https://react.dev/reference/rules/rules-of-hooks).
+
+Register and remove the same listener. The callback belongs to the existing refresh flow.
+
+```jsx
+import { useEffect } from "react";
+
+function RefreshWhenOnline({ refreshAvailability }) {
+  useEffect(() => {
+    window.addEventListener("online", refreshAvailability);
+    return () => window.removeEventListener("online", refreshAvailability);
+  }, [refreshAvailability]);
+
+  return null;
+}
+```
+
+Capture the record and draft at submit. The surrounding request flow owns rejection, duplicate prevention and uncertain outcomes.
+
+```js
+async function handleSubmit(event) {
+  event.preventDefault();
+  const outcome = await saveFollowUp({ id: followUpId, note: draft });
+  showSaveOutcome(outcome);
+}
+```
+
+**Review.** Describe a start and stop cycle, including a dependency change. When the operation is a user action, locate the handler and identify the record it submits.
+
+<a id="f22"></a>
+### F22. Give each read a clear identity and outcome
+
+**Book basis.** Wieruch distinguishes filtering loaded rows from querying a larger server dataset. His examples preserve the search term when loading another page and identify cached results by the query they answer. Banks and Porcello also use URL parameters for view choices. *The Road to learn React*, printed pp. 96, 101, 106, 113, 152 (PDF pp. 110, 115, 120, 127, 166). *Learning React*, printed pp. 273, 286, 292 (PDF pp. 287, 300, 306).
+
+**Use today.** Use URL state when a view choice should survive copying the address, reloading or browser navigation. Distinguish initial loading, successful empty results, failure and refreshing an existing result. Keep each result and error tied to the relevant clinic and query. Cleanup for an effect-driven read should abort it or ignore an obsolete completion. Treat request identity separately from whether the same scope may show a previous successful result while refreshing. Decide what a cache would retain and invalidate before adding one. See [Synchronizing with Effects](https://react.dev/learn/synchronizing-with-effects#fetching-data) and [Choosing the State Structure](https://react.dev/learn/choosing-the-state-structure).
+
+Preserve the other filters when building a link for a view choice. The route is illustrative.
+
+```js
+function followUpSortUrl(search, sort) {
+  const query = new URLSearchParams(search);
+  query.set("sort", sort);
+  return `/follow-ups?${query}`;
+}
+```
+
+Choose what to display from the active request and the tagged result. Here requestKey identifies the latest request for the visible clinic, filters and page.
+
+```js
+function visibleListState(result, requestKey) {
+  if (!result || result.requestKey !== requestKey) {
+    return { kind: "loading" };
+  }
+
+  return result;
+}
+```
+
+**Review.** Delay clinic A, load clinic B, then release A. Check that rows and errors remain scoped to B. Verify that pagination keeps its search, and that an empty successful response differs from a load failure.
+
+<a id="f23"></a>
+### F23. Choose state tools by the coordination problem
+
+**Book basis.** Banks and Porcello show pure reducer transitions and compare passing a shared store with accessing it through context. Wieruch moves state closer to the component that uses it and demonstrates computing a change from previous state. *Learning React*, printed pp. 184, 187, 198, 213, 216, 220–221 (PDF pp. 198, 201, 212, 227, 230, 234–235). *The Road to learn React*, printed pp. 174, 178, 185 (PDF pp. 188, 192, 199).
+
+**Use today.** Use local state for a local value. Lift a value to the nearest owner when components need to coordinate. Try props or composition before context. Use a reducer if related transitions are becoming hard to follow across handlers. A custom hook can share the behavior of using state, while each call still has its own state. Keep network work in the appropriate event or effect. See [Extracting State Logic into a Reducer](https://react.dev/learn/extracting-state-logic-into-a-reducer), [Passing Data Deeply with Context](https://react.dev/learn/passing-data-deeply-with-context), and [Reusing Logic with Custom Hooks](https://react.dev/learn/reusing-logic-with-custom-hooks).
+
+Use an updater for a local list change that depends on the latest state. This example dismisses a row from the current view.
+
+```js
+setVisibleRows((rows) => rows.filter((row) => row.id !== dismissedId));
+```
+
+A small reducer names related draft transitions. Rejection leaves the draft available to edit or retry.
+
+```js
+function editorReducer(state, action) {
+  switch (action.type) {
+    case "noteEdited":
+      return { ...state, note: action.note, rejection: null };
+    case "saveRejected":
+      return { ...state, rejection: action.message };
+    default:
+      throw new Error(`Unknown editor action: ${action.type}`);
+  }
+}
+```
+
+**Review.** Identify the owner and the transition that changes each value. Explain why adding a reducer, context or hook helps that particular flow. Confirm the updater is pure. See [Queueing a Series of State Updates](https://react.dev/learn/queueing-a-series-of-state-updates).
+
+<a id="f24"></a>
+### F24. Render the server outcome the user actually received
+
+**Book basis.** Banks and Porcello show that client-rendered changes can appear before the backend persists them. Their server chapter distinguishes data communication from rendering and demonstrates passing the same initial data to server and browser views. *Learning React*, printed pp. 297–299, 306, 318, 321 (PDF pp. 311–313, 320, 332, 335).
+
+**Use today.** Keep Rails authoritative for permissions, records, totals and writes. The browser owns the draft, selection and feedback. Decode the response at the existing request boundary and map it to an explicit outcome. Separate a rejected action, an unknown outcome after a transport failure and an accepted action whose refresh later fails. See [F09](#f09), [F10](#f10) and [F11](#f11).
+
+Apply the returned record only on a confirmed save. This fragment assumes the request boundary has validated the shape and the current screen owns the result.
+
+```js
+function applySaveResult(result, { replaceRow, reportRejection }) {
+  switch (result.kind) {
+    case "saved":
+      replaceRow(result.followUp);
+      return;
+    case "rejected":
+      reportRejection(result.message);
+      return;
+    default:
+      throw new Error(`Unexpected save outcome: ${result.kind}`);
+  }
+}
+```
+
+A separate refresh failure leaves the confirmed save visible. This fragment assumes the accepted result has already been applied and reload returns a status.
+
+```js
+const refresh = await reloadCurrentList();
+
+if (refresh.kind === "failed") {
+  showNotice("Follow-up saved. The list could not refresh.");
+}
+```
+
+**Review.** Trace who owns the server fact and how it reaches the screen. Verify what the editor shows after a rejection, a lost response and a successful save followed by a failed reload.
+
+<a id="f25"></a>
+### F25. Test a visible promise at its boundary
+
+**Book basis.** Banks and Porcello show focused tests of state transformations and separate tests of the UI. Wieruch distinguishes tests of an isolated function, interactions between parts and an end-to-end scenario. He also uses named modules to organize a growing screen. *Learning React*, printed pp. 229, 233, 245, 258 (PDF pp. 243, 247, 259, 272). *The Road to learn React*, printed pp. 127, 132 (PDF pp. 141, 146).
+
+**Use today.** Use a small pure-function check when it establishes the rule. Use the existing Playwright setup when the claim concerns interaction or visible recovery. Keep source, stubbed browser behavior and server-backed persistence evidence distinct. Extract a named module when its responsibility helps a reader find the code. See [Playwright, Best Practices](https://playwright.dev/docs/best-practices) and [F15](#f15).
+
+A test fragment uses the transformation from [F18](#f18). It checks both the returned value and the unchanged input.
+
+```js
+import assert from "node:assert/strict";
+
+const clinics = [{ id: 7, name: "East" }];
+const renamed = renameClinic(clinics, 7, "East Clinic");
+
+assert.equal(renamed[0].name, "East Clinic");
+assert.equal(clinics[0].name, "East");
+```
+
+A browser test fragment checks recovery with a rejected-save fixture already in place.
+
+```js
+const note = page.getByRole("textbox", { name: "Follow-up note" });
+await note.fill("Called the clinic");
+await page.getByRole("button", { name: "Save" }).click();
+await expect(page.getByRole("alert")).toHaveText("Review the current follow-up.");
+await expect(note).toHaveValue("Called the clinic");
+```
+
+**Review.** Name the regression the check catches. Identify the separate evidence needed for a real server effect.
 
 ## Handoff
 
