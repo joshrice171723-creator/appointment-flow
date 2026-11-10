@@ -4,6 +4,46 @@ class SeedTest < Minitest::Test
   def setup
     restore_demo_fixture
   end
+
+  def test_assessment_history_runs_real_reminders_replies_and_staff_resolutions_once
+    setup_file = ENV["CLINIC_SETUP_FILE"]
+    launch = ENV["ASSESSMENT_REMINDERS_START"]
+    ENV["CLINIC_SETUP_FILE"] = Rails.root.join("config/clinic-setup.example.json").to_s
+    ENV["ASSESSMENT_REMINDERS_START"] = "2026-10-01"
+    source_before = PmsReplica.read
+
+    Database.open do |db|
+      db.transaction do
+        WorkflowFixture.clear
+        load Rails.root.join("db/seeds.rb")
+
+        report = OperationsQuery.call(ReminderFlow.new(db, now: TEST_NOW))
+        october = report.fetch(:rows).find { |row| row["outcome_month"] == "2026-10" && row["clinic_id"] == 1 }
+        assert_operator october.fetch("messages_sent"), :>, october.fetch("messaged")
+        assert_operator october.fetch("replied"), :>, october.fetch("patient_confirmed")
+        assert_operator october.fetch("patient_confirmed"), :>, 0
+        assert Message.sent.where(channel: "Email").exists?
+        assert_operator Message.sent.minimum(:created_at), :>=, Time.iso8601("2026-10-01T10:00:00-05:00")
+
+        reviews = FollowUpIssue.where(code: %w[patient ambiguous_reply]).includes(:resolution_event).to_a
+        refute_empty reviews
+        assert reviews.all? { |issue| issue.resolved_at > issue.created_at && issue.resolution_event&.actor == "Taylor Morgan" }
+        assert_empty FollowUpCase.where.not(state: "resolved")
+        assert_equal source_before, PmsReplica.read
+        assert_equal source_before.fetch("appointments").map { |row| [row["id"], row["status"]] }.to_h,
+          Appointment.pluck(:id, :status).to_h
+
+        counts = [Message.count, ActivityEvent.count, FollowUpIssue.count]
+        load Rails.root.join("db/seeds.rb")
+        assert_equal counts, [Message.count, ActivityEvent.count, FollowUpIssue.count]
+        raise ActiveRecord::Rollback
+      end
+    end
+  ensure
+    ENV["CLINIC_SETUP_FILE"] = setup_file
+    ENV["ASSESSMENT_REMINDERS_START"] = launch
+  end
+
   def test_app_setup_imports_source_and_configuration_without_creating_history
     previous_file = ENV["CLINIC_SETUP_FILE"]
     ENV["CLINIC_SETUP_FILE"] = Rails.root.join("config/clinic-setup.example.json").expand_path.to_s

@@ -25,6 +25,10 @@ Stop with `docker compose down`; data persists in a volume. To intentionally dis
 3. Return to **Front desk**, open the reply in **Needs attention**, claim the case, and record the outcome. Messages, replies, and staff activity accumulate as the workflow runs.
 4. Open **Apex leadership** to compare recorded appointment outcomes. Reporting-only clinics can have historical appointments without sending reminders.
 
+The local assessment starts with a September 2026 baseline and an October 1 reminder launch. The replica generates missing baseline appointments. Setup replays the closed months through the normal local sender, reply handler, and staff actions. Patients reply with YES, decline, ask for help, or leave the reminder unanswered. Staff claim and resolve replies that need review. Setup preserves existing patient workflow records and only backfills patients without prior visit records. The app continues with the ordinary worker for the current month.
+
+Operations reports individual messages sent, visits that received a matched reply, and visits patients confirmed by YES. Counts are grouped by appointment month. September has appointment outcomes without reminder activity.
+
 The assessment assumes messaging permission is granted until revoked. Import creates SMS/email grants for new patient/clinic pairs at messaging-enabled clinics and preserves revocations and opt-outs. The supplied PMS schema has no consent fields. Guardian authorization is separate and import never grants it automatically.
 
 Setup creates five appointments per open day, Monday–Saturday, with the previous month for comparison and upcoming visits through at least the next ten days. All patients are named Demo Patient with compact database IDs. Dates are set once. Past statuses are seeded directly. Future visits stay scheduled until the source changes; elapsed time alone does not establish attendance.
@@ -146,6 +150,6 @@ bundle exec ruby bin/rails db:migrate:status
 bundle exec ruby bin/rails db:seed
 ```
 
-`db:seed` refreshes the PMS snapshot and creates missing clinic settings and staff from configuration. Existing workflow history stays in place. The source fixture's writable Rails models are loaded only by setup and tests. Runtime reads the replica through the SELECT-only login.
+`db:seed` refreshes the PMS snapshot and creates missing clinic settings and staff from configuration. Existing workflow history stays in place. Compose sets `ASSESSMENT_REMINDERS_START` for its setup container. Set it to an empty value to skip the assessment history. The source fixture's writable Rails models are loaded only by setup and tests. Runtime reads the replica through the SELECT-only login.
 
 This version starts a new migration history. It does not upgrade the earlier SQL-based demo layout. To replace an older Docker demo, use `docker compose down -v`, then start again. This discards the disposable demo data. Normal restarts after this one-time rebuild retain data and run only pending migrations.

@@ -19,6 +19,10 @@ end
 unless ReplicaSeed::Clinic.exists?
   ReplicaSeed.load(now: ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current)
 end
+if ENV["ASSESSMENT_REMINDERS_START"].present?
+  launch = Date.iso8601(ENV.fetch("ASSESSMENT_REMINDERS_START"))
+  ReplicaSeed.backfill_history(first_day: launch.prev_month.beginning_of_month)
+end
 
 reader = URI(ENV.fetch("PMS_READER_URL", "postgresql://pms_reader@127.0.0.1:55439/apex_pms_contact_demo"))
 role = URI.decode_www_form_component(reader.user)

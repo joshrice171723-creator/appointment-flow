@@ -22,5 +22,13 @@ Database.open do |db|
         StaffMember.find_or_create_by!(clinic_id: clinic_id, name: name)
       end
     end
+
+    if ENV["ASSESSMENT_REMINDERS_START"].present?
+      require_relative "assessment_history"
+      # Import again so the ordinary permission policy sees newly configured clinics.
+      ReminderFlow.new(db).import_snapshot
+      AssessmentHistory.new(db, launch: Date.iso8601(ENV.fetch("ASSESSMENT_REMINDERS_START")),
+        now: ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current).replay
+    end
   end
 end

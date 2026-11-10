@@ -1,4 +1,5 @@
 require "digest"
+require "zlib"
 
 # These writable models exist only in the setup process, never in the running app.
 class ReplicaSeed
@@ -27,6 +28,39 @@ class ReplicaSeed
 
   def self.load(now:)
     new(now).load
+  end
+
+  def self.backfill_history(first_day:)
+    Record.transaction do
+      Clinic.find_each do |clinic|
+        first_existing = Appointment.where(clinic_id: clinic.id).minimum(:start_at)&.to_date
+        next unless first_existing && first_day < first_existing
+
+        visits = (first_day...first_existing).reject(&:sunday?).flat_map do |day|
+          HOURS.map.with_index do |hour, slot|
+            id = day.strftime("%Y%m%d").to_i * 10_000 + clinic.id * 10 + slot
+            start_at = Time.utc(day.year, day.month, day.day, hour)
+            rank = Zlib.crc32("outcome-#{id}") % 100
+            status = case rank
+                     when 0...7 then "broken"
+                     when 7...14 then "unscheduled"
+                     else "complete"
+                     end
+            { id: id, patient_id: id, clinic_id: clinic.id, provider_name: "Dr. Jordan Patel",
+              start_at: start_at, length_minutes: 30, status: status, updated_at: start_at + 1.hour }
+          end
+        end
+        patients = visits.map do |visit|
+          id = visit.fetch(:patient_id)
+          number = visit.fetch(:start_at).to_date.jd % 1500 * HOURS.length + id % 10
+          { id: id, first_name: "Demo", last_name: "Patient", birthdate: Date.new(1990, 1, 1),
+            wireless_phone: format("(737) 555-%04d", 2000 + number),
+            email: "patient.#{id}@example.test", preferred_language: "en" }
+        end
+        Patient.insert_all!(patients)
+        Appointment.insert_all!(visits)
+      end
+    end
   end
 
   def initialize(now)

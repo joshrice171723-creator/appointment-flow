@@ -73,11 +73,12 @@ export default function Operations() {
           <details className="explanation">
             <summary>How rates are calculated</summary>
             <p>
-              Completed ÷ all recorded visits in this report. Demo assumptions:
+              Completed ÷ all recorded visits in this report. In the practice management system,
               complete means completed, broken means rescheduled, and unscheduled
               means canceled. Past visits still scheduled have an unknown result.
-              Future scheduled visits are excluded. Reply rate counts matched
-              patient replies among visits sent at least one reminder. These
+              Future scheduled visits are excluded. Each month shows reminders sent
+              for its visits, matched replies per visit reached, and visits patients
+              confirmed with YES or an equivalent reply. These
               statuses do not identify no-shows or arrival times.
             </p>
           </details>
@@ -142,6 +143,12 @@ export default function Operations() {
                                     ? `${row.replied}/${row.messaged} matched replies (${percentage(row.replied, row.messaged)})`
                                     : 'No reminders sent'}
                                 </small>
+                                {row.messaged > 0 && (
+                                  <>
+                                    <small>{row.messages_sent} messages sent</small>
+                                    <small>{row.patient_confirmed} visits confirmed by YES</small>
+                                  </>
+                                )}
                               </>
                             ) : (
                               '—'

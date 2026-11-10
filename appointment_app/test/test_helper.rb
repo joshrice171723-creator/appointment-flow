@@ -36,6 +36,7 @@ if existing.include?(app_name)
   end
 end
 ENV.delete("CLINIC_SETUP_FILE")
+ENV.delete("ASSESSMENT_REMINDERS_START")
 load Rails.root.join("bin/setup.rb")
 Database.open do |db|
   db.transaction { WorkflowFixture.load(db, now: TEST_NOW) }

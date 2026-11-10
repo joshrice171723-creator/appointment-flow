@@ -2,6 +2,18 @@ require_relative "test_helper"
 require_relative "../db/replica/seeds"
 
 class ReplicaSeedTest < Minitest::Test
+  def test_baseline_backfill_adds_september_once_without_changing_existing_appointments
+    ReplicaSeed::Record.transaction do
+      existing = ReplicaSeed::Appointment.order(:id).pluck(:id, :status)
+      2.times { ReplicaSeed.backfill_history(first_day: Date.new(2026, 9, 1)) }
+
+      baseline = ReplicaSeed::Appointment.where(start_at: Date.new(2026, 9, 1)...Date.new(2026, 10, 1))
+      assert_equal({ 1 => 130, 5 => 130 }, baseline.group(:clinic_id).count)
+      assert_equal existing, ReplicaSeed::Appointment.where.not(id: baseline.select(:id)).order(:id).pluck(:id, :status)
+      raise ActiveRecord::Rollback
+    end
+  end
+
   def test_relative_seed_handles_weekends_month_boundaries_and_other_years
     url = ENV.fetch("PMS_ADMIN_URL")
     abort "Use a disposable PMS database ending in _test." unless URI(url).path.end_with?("_test")
