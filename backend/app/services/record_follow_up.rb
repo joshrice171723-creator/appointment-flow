@@ -11,7 +11,7 @@ class RecordFollowUp
   end
 
   def call(follow_up:, staff_id:)
-    validate_input!
+    validate_outcome!
     refresh_source! if FINAL_OUTCOMES.include?(@outcome)
     clinic_id = follow_up.clinic_id
     ApplicationRecord.uncached do
@@ -33,7 +33,6 @@ class RecordFollowUp
 
   # Assessment replay supplies its own appointment state and observation time.
   def record_prepared(follow_up:, staff:, now:)
-    validate_input!
     follow_up.with_lock do
       if follow_up.changed_for_staff?(staff, version: @version.to_i)
         next { error: "This case changed. Refresh it before acting." }
@@ -58,13 +57,10 @@ class RecordFollowUp
 
   private
 
-  def validate_input!
-    return if @outcome == "claim"
+  def validate_outcome!
+    return if @outcome == "claim" || ISSUE_OUTCOMES.include?(@outcome)
 
-    unless ISSUE_OUTCOMES.include?(@outcome) && NOTE_LENGTH.cover?(@note.to_s.strip.length)
-      raise ReminderFlow::Conflict, "Choose an action and record what happened."
-    end
-    raise ReminderFlow::Conflict, "Choose an open issue." unless @issue_id.to_i.positive?
+    raise ReminderFlow::Conflict, "Choose an action and record what happened."
   end
 
   def refresh_source!
@@ -85,7 +81,12 @@ class RecordFollowUp
     unless follow_up.owner_id == staff.id
       raise ReminderFlow::Conflict, "Open the appropriate workspace first."
     end
+    validate_outcome!
     note = @note.to_s.strip
+    unless NOTE_LENGTH.cover?(note.length)
+      raise ReminderFlow::Conflict, "Choose an action and record what happened."
+    end
+
     issue = follow_up.issues.open.find_by(id: @issue_id.to_i)
     raise ReminderFlow::Conflict, "Choose an open issue." unless issue
 

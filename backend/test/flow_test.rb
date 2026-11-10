@@ -97,8 +97,11 @@ class FlowTest < Minitest::Test
     assert_equal "Old number: 512-555-0103", work.fetch("person").fetch("phone_on_file")
     assert_nil work.fetch("person").fetch("contact").fetch("phone")
     assert_equal "Dr. Jordan Patel", work.fetch("issues").first.fetch("provider_name")
-    assert_equal 2, work.fetch("history").length
-    reply, receipt = work.fetch("history")
+    history = work.fetch("history")
+    reply = history.select { |entry| entry["kind"] == "reply" }.sole
+    receipt = history.select { |entry| entry["entry_type"] == "receipt" }.sole
+    refute history.any? { |entry| entry["entry_type"] == "event" && entry["kind"] == "sent" }
+    assert history.any? { |entry| entry["kind"] == "issue_opened" && entry["body"] == "Review patient reply: Yes, but call me." }
     assert_equal ["event", "reply", "Yes, but call me."], reply.values_at("entry_type", "kind", "body")
     assert_equal ["receipt", "Email", "sent", "initial"], receipt.values_at("entry_type", "actor", "kind", "purposes")
     assert_includes receipt.fetch("body"), "Responda SÍ para confirmar"

@@ -34,7 +34,10 @@ class AppointmentsQuery
     return "Awaiting PMS update. Reminders paused for this time." if @pending_changes.include?(visit.id)
     return if past?(visit)
 
-    @contact_policy.decision(visit, opt_outs: @opt_outs).reason
+    decision = @contact_policy.decision(visit, opt_outs: @opt_outs)
+    return "No automated contact permission." if decision.reason_code == :permission
+
+    decision.reason
   end
 
   def past?(visit)
