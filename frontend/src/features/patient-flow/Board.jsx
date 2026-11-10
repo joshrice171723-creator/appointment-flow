@@ -69,9 +69,9 @@ function WorkCard({ followUp, clinic }) {
   );
 }
 
-const activePageSizes = [10, 20, 30];
+const queuePageSizes = [10, 20, 30];
 
-function ActiveQueue({ state, matching, clinic, pageSize, changePageSize, emptyMessage }) {
+function QueuePage({ state, matching, clinic, pageSize, changePageSize, emptyMessage }) {
   const [page, setPage] = useState(1);
   const total = matching.length;
   const lastPage = Math.max(1, Math.ceil(total / pageSize));
@@ -92,7 +92,7 @@ function ActiveQueue({ state, matching, clinic, pageSize, changePageSize, emptyM
             changePageSize(Number(event.target.value));
             setPage(1);
           }}>
-            {activePageSizes.map((size) => <option key={size}>{size}</option>)}
+            {queuePageSizes.map((size) => <option key={size}>{size}</option>)}
           </select>
         </label>
         <span role="status">{total ? (start + 1) + '–' + Math.min(start + pageSize, total) + ' of ' + total : '0 of 0'}</span>
@@ -121,7 +121,6 @@ export default function Board() {
   const [search, setSearch] = useState('');
   const [issueFilter, setIssueFilter] = useState('all');
   const [pageSizes, setPageSizes] = useState({});
-  const [resolvedLimit, setResolvedLimit] = useState(24);
   const searchText = search.trim().toLowerCase();
   const results = cases.filter((followUp) =>
     followUp.name.toLowerCase().includes(searchText)
@@ -159,7 +158,7 @@ export default function Board() {
             key={state}
             className={'metric' + (filter === state ? ' active' : '')}
             aria-pressed={filter === state}
-            onClick={() => setFilter(state)}
+            onClick={() => setFilter((current) => current === state ? 'active' : state)}
           >
             <span>{label}</span>
             <strong>{counts[state]}</strong>
@@ -234,27 +233,15 @@ export default function Board() {
                 </h2>
                 <p>{workSummary[state]}</p>
               </div>
-              {isActive ? (
-                <ActiveQueue
-                  key={JSON.stringify([filter, searchText, issueFilter])}
-                  state={state}
-                  matching={matching}
-                  clinic={clinic}
-                  pageSize={pageSizes[state] ?? activePageSizes[0]}
-                  changePageSize={(size) => setPageSizes((current) => ({ ...current, [state]: size }))}
-                  emptyMessage={emptyMessage}
-                />
-              ) : (
-                <>
-                  {matching.slice(0, resolvedLimit).map((followUp) => (
-                    <WorkCard key={followUp.id} followUp={followUp} clinic={clinic} />
-                  ))}
-                  {!matching.length && emptyMessage}
-                  {matching.length > resolvedLimit && (
-                    <button onClick={() => setResolvedLimit((limit) => limit + 24)}>Show more resolved cases</button>
-                  )}
-                </>
-              )}
+              <QueuePage
+                key={JSON.stringify([filter, searchText, issueFilter])}
+                state={state}
+                matching={matching}
+                clinic={clinic}
+                pageSize={pageSizes[state] ?? queuePageSizes[0]}
+                changePageSize={(size) => setPageSizes((current) => ({ ...current, [state]: size }))}
+                emptyMessage={emptyMessage}
+              />
             </section>
           );
         })}
