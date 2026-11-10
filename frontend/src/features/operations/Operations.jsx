@@ -27,19 +27,19 @@ const contactHoldLabels = {
 };
 
 const followUpGroups = [
-  ['PMS fields on file and reminder recipients', [
+  ['Contact records and reminder recipients', 'Counts visits with missing or invalid details in the practice management system, and visits whose reminders went to an authorized adult. Contact details reflect what is on file now.', [
     ['missing_birthdate', 'Visits with no birthdate on file'],
     ['missing_phone', 'Visits with no phone number on file'],
     ['invalid_phone', 'Visits with an invalid phone number on file'],
     ['guardian_visits', 'Visits with a reminder sent to an authorized adult'],
   ]],
-  ['Patient replies', [
+  ['Patient replies', 'Counts replies sent to the front desk and YES replies asking for a call. The last row shows how many of those callback requests created front-desk work.', [
     ['decline_replies', 'NO replies sent to front desk'],
     ['affirmative_review', 'YES-like replies sent to front desk'],
     ['yes_call_replies', 'YES replies asking for a call'],
     ['yes_call_with_follow_up', 'YES replies asking for a call that created front-desk work'],
   ]],
-  ['Front-desk issues', [
+  ['Front-desk issues', 'Counts issue records by their latest state and reason. A visit can have multiple issues. Reopening changes an existing record.', [
     ['total', 'Issue records'],
     ['resolved', 'Currently resolved'],
     ['open', 'Currently open'],
@@ -62,6 +62,7 @@ export default function Operations() {
   const month = selectedMonth || (months.includes(activityMonth) ? activityMonth : months[0] || '');
   const periods = [...months].sort((first, second) => second.localeCompare(first));
   const clinics = report?.clinics || [];
+  const reminderClinics = clinics.filter((clinic) => clinic.messaging_available);
   const detailReady = Boolean(page.data) && (selectedMonth || month === activityMonth);
   const fallbackMonth = !selectedMonth && page.data && month !== activityMonth ? month : '';
 
@@ -162,33 +163,44 @@ export default function Operations() {
           <summary>Contact and follow-up</summary>
           {detailReady && (
             <>
-              <p>Issue counts use each record’s latest state and its appointment month. Reopening changes the state of the existing record.</p>
-              <p>Counts use the appointment month and include upcoming visits. The contact record counts reflect what is on file now. A visit can have more than one issue.</p>
-              <div className="table-wrap" role="region" aria-label="Contact and follow-up counts" tabIndex={0}>
-                <table>
-                  <thead>
-                    <tr>
-                      <th scope="col">Measure</th>
-                      {clinics.map((clinic) => <th key={clinic.id} scope="col">{clinic.name}</th>)}
-                    </tr>
-                  </thead>
-                  {followUpGroups.map(([group, measures]) => (
-                    <tbody key={group}>
-                      <tr><th scope="rowgroup" colSpan={clinics.length + 1}>{group}</th></tr>
-                      {measures.map(([key, label]) => (
-                        <tr key={key}>
-                          <th scope="row">{label}</th>
-                          {clinics.map((clinic) => (
-                            <td key={clinic.id}>
-                              {monthRows.find((row) => row.clinic_id === clinic.id)?.follow_up?.[key] ?? '—'}
-                            </td>
-                          ))}
+              <p>Counts cover clinics with reminders configured and include upcoming visits in the selected appointment month.</p>
+              {reminderClinics.length === 0 ? <p>No clinics have reminders configured.</p> : (
+                <div className="table-wrap follow-up-counts" role="region" aria-label="Contact and follow-up counts" tabIndex={0}>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Measure</th>
+                        {reminderClinics.map((clinic) => <th key={clinic.id} scope="col">{clinic.name}</th>)}
+                      </tr>
+                    </thead>
+                    {followUpGroups.map(([group, description, measures]) => (
+                      <tbody key={group}>
+                        <tr>
+                          <th scope="rowgroup" colSpan={reminderClinics.length + 1}>
+                            <div className="follow-up-group-heading">
+                              <h3>{group}</h3>
+                              <details className="explanation">
+                                <summary aria-label={`About ${group}`}>About these counts</summary>
+                                <p>{description}</p>
+                              </details>
+                            </div>
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  ))}
-                </table>
-              </div>
+                        {measures.map(([key, label]) => (
+                          <tr key={key}>
+                            <th scope="row">{label}</th>
+                            {reminderClinics.map((clinic) => (
+                              <td key={clinic.id}>
+                                {monthRows.find((row) => row.clinic_id === clinic.id)?.follow_up?.[key] ?? '—'}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
+                      </tbody>
+                    ))}
+                  </table>
+                </div>
+              )}
             </>
           )}
         </details>

@@ -131,3 +131,23 @@
 .ops .operations-detail[open] {
   padding-bottom: 18px;
 }
+
+.follow-up-counts th[scope='rowgroup'] {
+  background: var(--soft);
+  color: var(--ink);
+  white-space: normal;
+}
+
+.follow-up-group-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 18px;
+}
+
+.follow-up-group-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: normal;
+}
