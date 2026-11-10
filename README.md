@@ -22,9 +22,9 @@ Stop with `docker compose down`; data persists in a volume. To intentionally dis
 
 Use a fresh stack with the default assessment seed. The reminder for this walkthrough is already in the simulated inbox, including outside the send window.
 
-1. Open **Patient**, select **Austin** and **Demo Patient 9201090**, then open **Text messages**. Use the seeded initial reminder ending with `Reply YES to confirm or NO for help.`
+1. Open **Patient**, select **Austin** and **Demo Patient 9201090**, then open **Text messages**. Use the seeded initial reminder that contains `Reply YES to confirm or NO for help.` The fresh default run linked it as **Message #6** for **Appointment #9201090**.
 2. Reply `No, I can't make it`. The inbox records the reply and sends it to **Needs attention** for review.
-3. Return to **Front desk**, select **Austin** and **Taylor Morgan**, and open **Demo Patient 9201090** under **Needs attention**. Open the affected appointment and its activity to see the initial reminder and the reply. The reply calls for staff review and the PMS booking stays scheduled.
+3. Return to **Front desk**, select **Austin** and **Taylor Morgan**, and open **Demo Patient 9201090** under **Needs attention**. Under **Follow-up items**, open **Appointment #9201090**. Expand the reply and choose **Open message #6** to see the original reminder in **Activity log**. The reply calls for staff review and the PMS booking stays scheduled.
 4. Claim the follow-up and record **Contact attempted** with a short note. The case stays open and the note appears in activity. To compare recorded outcomes across clinics, open **Apex leadership** from Workspaces.
 
 The local assessment starts with a September 2026 baseline and an October 1 reminder launch. The replica generates missing baseline appointments. Setup replays the closed months through the normal local sender, reply handler, and staff actions. Patients reply with YES, decline, ask for help, or leave the reminder unanswered. Staff claim and resolve replies that need review. Setup preserves existing patient workflow records and only backfills patients without prior visit records. The app continues with the ordinary worker for the current month.
