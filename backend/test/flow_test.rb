@@ -101,7 +101,10 @@ class FlowTest < Minitest::Test
     reply = history.select { |entry| entry["kind"] == "reply" }.sole
     receipt = history.select { |entry| entry["entry_type"] == "receipt" }.sole
     refute history.any? { |entry| entry["entry_type"] == "event" && entry["kind"] == "sent" }
-    assert history.any? { |entry| entry["kind"] == "issue_opened" && entry["body"] == "Review patient reply: Yes, but call me." }
+    assert history.any? { |entry| entry["kind"] == "issue_opened" && entry["body"] == "Clarify this patient reply." }
+    review = work.fetch("issues").find { |item| item["reply"] }
+    assert_equal "Yes, but call me.", review.fetch("reply").fetch("body")
+    assert_equal [103], review.fetch("candidate_appointments").map { |item| item.fetch("appointment_id") }
     assert_equal ["event", "reply", "Yes, but call me."], reply.values_at("entry_type", "kind", "body")
     assert_equal ["receipt", "Email", "sent", "initial"], receipt.values_at("entry_type", "actor", "kind", "purposes")
     assert_includes receipt.fetch("body"), "Responda SÍ para confirmar"
@@ -109,7 +112,11 @@ class FlowTest < Minitest::Test
     send_json(path, outcome: "claim", version: work.fetch("case").fetch("version"))
     get path
     work = json
-    issue = work.fetch("issues").find { |item| item["code"] == "patient" }
+    send_json(path, outcome: "clarified", version: work.fetch("case").fetch("version"),
+      issue: review.fetch("id"), appointment_ids: [103], note: "Reply applies to this appointment.")
+    get path
+    work = json
+    issue = work.fetch("issues").find { |item| item["code"] == "patient" && !item["reply"] && !item["resolved_at"] }
     send_json(path, outcome: "confirmed", version: work.fetch("case").fetch("version"), issue: issue["id"], note: "Verified by phone.")
     noah = visits.find { |visit| visit["appointment_id"] == 103 }
     refute_nil noah["confirmed_at"]
@@ -356,7 +363,7 @@ class FlowTest < Minitest::Test
     end
     assert_operator austin["replied"], :>, 0
     assert_equal 0, phoenix["messaged"]
-    assert_equal [1], rows.select { |row| row["outcome_month"] == "2026-11" }.map { |row| row["clinic_id"] }
+    assert_equal [1, 5], rows.select { |row| row["outcome_month"] == "2026-11" }.map { |row| row["clinic_id"] }.sort
 
     open_desk
     get "/api/operations"
@@ -551,8 +558,15 @@ class FlowTest < Minitest::Test
     get path
     detail = json
     issue = detail.fetch("issues").find { |item| item["code"] == "ambiguous_reply" }
-    send_json(path, outcome: "canceled", version: detail.fetch("case").fetch("version"),
-              issue: issue["id"], note: "Staff canceled in the PMS.")
+    send_json(path, outcome: "clarified", version: detail.fetch("case").fetch("version"),
+              issue: issue["id"], appointment_ids: [106], note: "The patient clarified appointment 106.")
+    get path
+    clarified = json
+    outcome_issue = clarified.fetch("issues").find do |item|
+      item["appointment_id"] == 106 && item["code"] == "patient" && !item["resolved_at"] && !item["reply"]
+    end
+    send_json(path, outcome: "canceled", version: clarified.fetch("case").fetch("version"),
+              issue: outcome_issue.fetch("id"), note: "Staff canceled in the PMS.")
     assert_match(/Awaiting PMS update/, visits.find { |visit| visit["appointment_id"] == 106 }.fetch("hold"))
 
     Database.open do |db|

@@ -98,10 +98,6 @@ export default function Operations() {
   const contactHolds = monthRows.flatMap((row) =>
     Object.entries(row.contact_holds || {}).map(([reason, counts]) => ({ clinic: row.clinic, reason, counts })),
   );
-  const recordedVisits = monthRows.reduce((sum, row) => sum + row.total, 0);
-  const outcomes = outcomeLabels.map(([status, label]) => ({
-    status, label, count: monthRows.reduce((sum, row) => sum + row[status], 0),
-  }));
   return (
     <Frame
       title="Appointment outcomes"
@@ -133,23 +129,37 @@ export default function Operations() {
         <section className="outcomes-overview" aria-labelledby="outcomes-period">
           <div className="outcomes-overview-heading">
             <h2 id="outcomes-period">{monthName(month)}{month === activityMonth ? ' so far' : ''}</h2>
-            <p>{recordedVisits.toLocaleString()} recorded visits</p>
           </div>
-          {recordedVisits > 0 && (
-            <div className="outcome-distribution" aria-hidden="true">
-              {outcomes.map(({ status, count }) => count > 0 && (
-                <span key={status} data-outcome={status} style={{ flexGrow: count }} />
-              ))}
-            </div>
-          )}
-          <dl className="outcome-totals">
-            {outcomes.map(({ status, label, count }) => (
-              <div key={status}>
-                <dt><span className="outcome-key" data-outcome={status} aria-hidden="true" />{label}</dt>
-                <dd>{count.toLocaleString()} <small>{recordedVisits > 0 && percentage(count, recordedVisits)}</small></dd>
-              </div>
-            ))}
-          </dl>
+          <div className="clinic-outcomes">
+            {clinics.map((clinic) => {
+              const row = monthRows.find((item) => item.clinic_id === clinic.id);
+              const recordedVisits = row?.total || 0;
+              const outcomes = outcomeLabels.map(([status, label]) => ({ status, label, count: row?.[status] || 0 }));
+              return (
+                <section key={clinic.id} aria-label={clinic.name + ' outcomes'}>
+                  <div className="outcomes-overview-heading">
+                    <h3>{clinic.name}</h3>
+                    <p>{recordedVisits.toLocaleString()} recorded visits</p>
+                  </div>
+                  {recordedVisits > 0 ? (
+                    <div className="outcome-distribution" aria-hidden="true">
+                      {outcomes.map(({ status, count }) => count > 0 && (
+                        <span key={status} data-outcome={status} style={{ flexGrow: count }} />
+                      ))}
+                    </div>
+                  ) : <p>No recorded visits for this month.</p>}
+                  <dl className="outcome-totals">
+                    {outcomes.map(({ status, label, count }) => (
+                      <div key={status}>
+                        <dt><span className="outcome-key" data-outcome={status} aria-hidden="true" />{label}</dt>
+                        <dd>{count.toLocaleString()} <small>{recordedVisits > 0 && percentage(count, recordedVisits)}</small></dd>
+                      </div>
+                    ))}
+                  </dl>
+                </section>
+              );
+            })}
+          </div>
         </section>
       )}
       {report && <ClinicComparison clinics={clinics} rows={rows} periods={periods} month={month} activityMonth={activityMonth} />}

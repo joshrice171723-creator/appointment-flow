@@ -120,7 +120,7 @@ class AssessmentHistory
         raise ReminderFlow::Conflict, result.fetch(:error) if result.key?(:error)
         issue = follow_up.issues.open.find_by!(visit_id: visit.id, code: "patient", reply_event_id: nil)
       end
-      record_action(follow_up, staff, at, outcome, issue_id: issue.id, note: note)
+      record_action(follow_up, staff, at + 1.minute, outcome, issue_id: issue.id, note: note)
     end
   end
 

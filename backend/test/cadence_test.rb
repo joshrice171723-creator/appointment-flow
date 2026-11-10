@@ -6,6 +6,10 @@ class CadenceTest < Minitest::Test
   APPOINTMENT_ID = 991001
   APPOINTMENT_AT = Time.utc(2026, 11, 12, 12)
 
+  def setup
+    restore_demo_fixture
+  end
+
   def with_cadence_visit
     ApplicationRecord.transaction do
       Clinic.insert_all!([{ id: CLINIC_ID, name: "Cadence fixture" }])

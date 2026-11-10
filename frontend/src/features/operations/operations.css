@@ -24,8 +24,20 @@
 }
 
 .ops .outcomes-overview-heading h2,
+.ops .outcomes-overview-heading h3,
 .ops .outcomes-overview-heading p {
   margin: 0;
+}
+
+.ops .clinic-outcomes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.ops .clinic-outcomes > section + section {
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
 }
 
 .ops .outcomes-overview-heading p,

@@ -7,7 +7,8 @@ test('leadership reports supplied statuses without invented attendance fields', 
   );
   await page.getByRole('button', { name: 'Open Apex leadership' }).click();
   await report;
-  await expect(page.getByText('Completed visits', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Austin outcomes' }).getByText('Completed visits', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Phoenix outcomes' }).getByText('Completed visits', { exact: true })).toBeVisible();
   await expect(page.getByText('On-time arrivals', { exact: true })).toHaveCount(0);
   await expect(page.getByText('No-show rate', { exact: true })).toHaveCount(0);
   await page.getByText('How rates are calculated', { exact: true }).click();
@@ -42,8 +43,10 @@ test('changing the outcome month keeps open follow-up details visible', async ({
   );
   await monthPicker.selectOption(previousMonth);
   const report = await (await response).json();
-  const recordedVisits = report.rows.filter((row) => row.outcome_month === previousMonth)
-    .reduce((sum, row) => sum + row.total, 0);
-  await expect(page.getByText(`${recordedVisits.toLocaleString()} recorded visits`, { exact: true })).toBeVisible();
+  for (const clinic of report.clinics) {
+    const row = report.rows.find((item) => item.outcome_month === previousMonth && item.clinic_id === clinic.id);
+    await expect(page.getByRole('region', { name: clinic.name + ' outcomes' }))
+      .toContainText(`${(row?.total || 0).toLocaleString()} recorded visits`);
+  }
   await expect(counts).toBeVisible();
 });

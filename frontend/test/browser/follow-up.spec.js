@@ -25,10 +25,18 @@ test('board opens the patient workspace and sends follow-up actions to the case'
   await expect(page).toHaveURL(/\/patient-details\/77$/);
   await expect(page.getByText('First open item', { exact: true })).toBeVisible();
   await expect(page.getByText('Second open item', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Claim work' }).click();
-  await page.getByLabel('Result').selectOption('attempted');
+  await page.getByRole('button', { name: 'Assign to me' }).click();
+  await page.getByRole('button', { name: 'Record follow-up', exact: true }).click();
   await page.getByLabel('Follow-up item').selectOption('2');
+  await page.getByLabel('Result').selectOption('attempted');
   await page.getByLabel('What happened?').fill('Left a voicemail.');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await expect(page.getByRole('complementary', { name: 'Patient details' })).toBeVisible();
+  await page.getByRole('button', { name: 'Activity log', exact: true }).click();
+  await page.getByRole('button', { name: /^Follow-up/ }).click();
+  await page.getByRole('button', { name: 'Record follow-up', exact: true }).click();
+  await expect(page.getByLabel('What happened?')).toHaveValue('Left a voicemail.');
   const save = page.waitForRequest((request) => request.url().endsWith('/api/work/901') && request.method() === 'POST');
   await page.getByRole('button', { name: 'Save follow-up' }).click();
   expect((await save).postDataJSON()).toEqual({ outcome: 'attempted', issue: '2', note: 'Left a voicemail.', version: 2 });
@@ -73,6 +81,7 @@ test('resolved follow-ups keep their outcome and readable activity history', asy
   await expect(card.locator('.pill')).toHaveText(/Confirmed|Canceled|Rescheduled|Closed/);
   await expect(card).not.toContainText('Unassigned');
   await card.click();
+  await page.getByRole('button', { name: 'Activity log', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Activity log', exact: true })).toBeVisible();
   await expect(page.locator('.timeline li').first()).toBeVisible();
   await page.unrouteAll({ behavior: 'wait' });
@@ -92,6 +101,7 @@ test('background refresh never retargets a follow-up draft to another appointmen
     },
   }));
   await page.goto('/work/901');
+  await page.getByRole('button', { name: 'Record follow-up', exact: true }).click();
   await page.getByLabel('Result').selectOption('attempted');
   await page.getByLabel('Follow-up item').selectOption('1');
   await page.getByLabel('What happened?').fill('Left a voicemail for the first appointment.');
@@ -131,6 +141,7 @@ test('a background read cannot replace the follow-up while its save is pending',
     });
   });
   await page.goto('/work/901');
+  await page.getByRole('button', { name: 'Record follow-up', exact: true }).click();
   await page.getByLabel('Result').selectOption('attempted');
   const note = page.getByLabel('What happened?');
   await note.fill('Left a voicemail.');
@@ -148,7 +159,11 @@ test('a background read cannot replace the follow-up while its save is pending',
   await expect(note).not.toBeEditable();
   acknowledgeSave();
   await expect(page.getByRole('status')).toHaveText('Contact attempt recorded.');
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  await page.getByRole('button', { name: 'Activity log', exact: true }).click();
   await expect(page.locator('.timeline')).toContainText('Left a voicemail.');
+  await page.getByRole('button', { name: /^Follow-up/ }).click();
+  await page.getByRole('button', { name: 'Record follow-up', exact: true }).click();
   await expect(note).toHaveValue('');
   await page.unrouteAll({ behavior: 'wait' });
 });
@@ -188,7 +203,8 @@ test('both patient workspace links show the same history and verify an adult in 
   await page.goto('/work/901');
   await expect(page.getByRole('heading', { name: 'Demo Patient 77' })).toBeVisible();
 
-  await page.getByText('Email · adult@example.test · Not verified', { exact: true }).click();
+  await expect(page.getByRole('complementary', { name: 'Patient details' })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit email and view history' }).click();
   const field = page.getByLabel('Verified email', { exact: true });
   await field.fill('updated@example.test');
   const save = page.waitForRequest((request) => request.url().endsWith('/api/patient-details/88') && request.method() === 'POST');
@@ -198,12 +214,13 @@ test('both patient workspace links show the same history and verify an adult in 
   });
   await expect(field).not.toBeEditable();
   acknowledge();
-  await expect(field).toBeEditable();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
 
+  await page.getByRole('button', { name: 'Appointments', exact: true }).click();
   await page.getByRole('button', { name: /#700/ }).first().click();
-  await expect(page.getByRole('heading', { name: 'Appointments', exact: true })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Appointments', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Linked messages and activity' })).toBeVisible();
   const appointments = page.getByRole('region', { name: 'Patient appointments' });
-  await appointments.getByText('SMS · sent', { exact: true }).click();
+  await appointments.getByText('sent', { exact: true }).click();
   await expect(appointments.getByText('+15550000000', { exact: true })).toBeVisible();
 });

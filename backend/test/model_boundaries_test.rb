@@ -132,6 +132,7 @@ class ModelBoundariesTest < Minitest::Test
     with_rollback do |db|
       flow = ReminderFlow.new
       ReconcileAppointments.new(now: flow.now).for_clinic(AUSTIN_CLINIC_ID)
+      existing_phoenix_ids = Appointment.needing_reconciliation(PHOENIX_CLINIC_ID, now: TEST_NOW).map(&:id)
 
       moved_clinic = Appointment.find(102)
       moved_time = Appointment.find(103)
@@ -151,7 +152,7 @@ class ModelBoundariesTest < Minitest::Test
       austin = Appointment.needing_reconciliation(AUSTIN_CLINIC_ID, now: TEST_NOW)
       phoenix = Appointment.needing_reconciliation(PHOENIX_CLINIC_ID, now: TEST_NOW)
       assert_equal expected_austin, austin.map(&:id)
-      assert_equal [moved_clinic.id], phoenix.map(&:id)
+      assert_equal (existing_phoenix_ids + [moved_clinic.id]).sort, phoenix.map(&:id).sort
     end
   end
 

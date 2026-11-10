@@ -131,8 +131,10 @@ class ReplyTest < Minitest::Test
       )
       [first_visit, second_visit].each do |visit|
         refute visit.reload.confirmed_at
-        assert_equal "ambiguous_reply", FollowUpIssue.open.where(visit_id: visit.id).sole.code
       end
+      review = FollowUpIssue.for_clinic(CLINIC_ID).open.where(code: "ambiguous_reply").sole
+      assert_equal [first_visit.id, second_visit.id].sort, review.candidate_visit_ids.sort
+      assert_equal "NO", review.reply_event.body
 
       travel_to(TEST_NOW.change(hour: 18))
       assert_equal "Reply sent to Needs attention.", ReceiveReply.new(now: flow.now).reply(
@@ -142,6 +144,65 @@ class ReplyTest < Minitest::Test
       event = ActivityEvent.find_by!(request_key: "two-visits-yes")
       assert_equal "ambiguous_reply", event.kind
       assert_nil event.visit_id
+    end
+  end
+
+  def test_staff_can_clarify_one_both_or_neither_without_changing_the_pms
+    [[APPOINTMENT_ID], [APPOINTMENT_ID, APPOINTMENT_ID + 1], []].each do |selected_ids|
+      with_reply_fixture do |flow, first_visit, receipt|
+        add_appointment(id: APPOINTMENT_ID + 1, patient_id: PATIENT_ID, at: APPOINTMENT_AT + 1.hour)
+        ReconcileAppointments.new(now: flow.now).for_clinic(CLINIC_ID)
+        second_visit = Visit.current.find_by!(appointment_id: APPOINTMENT_ID + 1)
+        send_sms(flow, second_visit)
+        ReceiveReply.new(now: flow.now).reply(visit: first_visit, text: "test test", receipt: receipt,
+          request_key: "clarification-#{selected_ids.join('-')}")
+        review = FollowUpIssue.for_clinic(CLINIC_ID).open.where(code: "ambiguous_reply").sole
+        assert_equal "test test", review.reply_event.body
+        follow_up = review.follow_up_case
+        staff = StaffMember.create!(clinic_id: CLINIC_ID, name: "Reply reviewer")
+        RecordFollowUp.new(outcome: "claim", version: follow_up.version).call(follow_up: follow_up, staff_id: staff.id)
+        before = Appointment.for_clinic(CLINIC_ID).order(:id).map(&:attributes)
+        outcome = selected_ids.empty? ? "unclear" : "clarified"
+        RecordFollowUp.new(outcome: outcome, version: follow_up.reload.version,
+          issue_id: review.id, appointment_ids: selected_ids, note: "Called to clarify the reply.")
+          .call(follow_up: follow_up, staff_id: staff.id)
+        review.reload
+        assert_equal selected_ids.sort, Visit.where(id: review.clarified_visit_ids).pluck(:appointment_id).sort
+        assert_equal selected_ids.any?, review.resolved_at.present?
+        assert_equal 1, FollowUpIssue.where(reply_event_id: review.reply_event_id).count
+        assert_equal selected_ids.sort, FollowUpIssue.for_clinic(CLINIC_ID).open
+          .where(code: "patient", reply_event_id: nil).joins(:visit).pluck("desk.visits.appointment_id").sort
+        assert_equal before, Appointment.for_clinic(CLINIC_ID).order(:id).map(&:attributes)
+        assert_nil first_visit.reload.confirmed_at
+        assert_nil second_visit.reload.confirmed_at
+      end
+    end
+  end
+
+  def test_reply_review_closes_only_after_all_candidate_appointments_finish
+    with_reply_fixture do |flow, first_visit, receipt|
+      add_appointment(id: APPOINTMENT_ID + 1, patient_id: PATIENT_ID, at: APPOINTMENT_AT + 1.day)
+      ReconcileAppointments.new(now: flow.now).for_clinic(CLINIC_ID)
+      second_visit = Visit.current.find_by!(appointment_id: APPOINTMENT_ID + 1)
+      send_sms(flow, second_visit)
+      ReceiveReply.new(now: flow.now).reply(visit: first_visit, text: "test test", receipt: receipt,
+        request_key: "finished-candidates")
+      review = FollowUpIssue.for_clinic(CLINIC_ID).open.where(code: "ambiguous_reply").sole
+
+      Appointment.where(id: first_visit.appointment_id).update_all(status: "complete")
+      ReconcileAppointments.new(now: flow.now).for_clinic(CLINIC_ID)
+      assert_nil review.reload.resolved_at
+      refute_equal "resolved", review.follow_up_case.reload.state
+
+      finished_at = second_visit.starts_at_utc + 1.minute
+      ReconcileAppointments.new(now: finished_at).for_clinic(CLINIC_ID)
+      assert_equal finished_at, review.reload.resolved_at
+      assert_equal "resolved", review.follow_up_case.reload.state
+      assert_equal "follow_up_resolved", review.resolution_event.kind
+      assert_empty review.clarified_visit_ids
+      assert_equal "test test", review.reply_event.body
+      ReconcileAppointments.new(now: finished_at).for_clinic(CLINIC_ID)
+      assert_equal 1, ActivityEvent.where(case_id: review.case_id, kind: "follow_up_resolved").count
     end
   end
 end

@@ -4,6 +4,7 @@ class Appointment < PmsRecord
   self.table_name = "pms.appointments"
   RECONCILIATION_LOOKBACK = 2.days
   RECONCILIATION_LOOKAHEAD = 15.days
+  OUTCOMES = { "complete" => "completed", "broken" => "rescheduled", "unscheduled" => "canceled" }.freeze
 
   belongs_to :patient
   belongs_to :clinic
@@ -41,6 +42,6 @@ class Appointment < PmsRecord
   end
 
   def outcome
-    { "complete" => "completed", "broken" => "rescheduled", "unscheduled" => "canceled" }.fetch(status, "unknown")
+    OUTCOMES.fetch(status, "unknown")
   end
 end

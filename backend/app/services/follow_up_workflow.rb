@@ -37,12 +37,29 @@ class FollowUpWorkflow
       end
       close_visit_follow_ups(visit, reason)
     end
+
+    reviews = open_issues.for_clinic(clinic_id).where.not(reply_event_id: nil).includes(:visit).to_a
+    candidates = Visit.for_clinic(clinic_id).where(id: reviews.flat_map(&:candidate_visit_ids))
+      .includes(:appointment, :patient, :clinic_setting).index_by(&:id)
+    reviews.each do |review|
+      still_upcoming = review.candidate_visit_ids.any? do |id|
+        visit = candidates[id]
+        visit&.current && visit.current_reply_target?(now: now, source: visit.appointment)
+      end
+      next if still_upcoming
+
+      close_issues([review], visit: review.visit, reason: "All possible appointments have passed or changed. Reply review was closed.")
+    end
   end
 
   def close_visit_follow_ups(visit, reason, codes: nil, event_id: nil, actor: "Appointment Flow", kind: "follow_up_resolved")
     issues = FollowUpIssue.open.where(visit_id: visit.id, reply_event_id: nil)
     issues = issues.where(code: codes) if codes
-    issues_by_case = issues.to_a.group_by(&:case_id)
+    close_issues(issues.to_a, visit: visit, reason: reason, event_id: event_id, actor: actor, kind: kind)
+  end
+
+  private def close_issues(issues, visit:, reason:, event_id: nil, actor: "Appointment Flow", kind: "follow_up_resolved")
+    issues_by_case = issues.group_by(&:case_id)
     return if issues_by_case.empty?
 
     issues_by_case.each do |case_id, closed_issues|

@@ -164,10 +164,10 @@ class SeedTest < Minitest::Test
     end
   end
 
-  def test_demo_schedule_has_five_daily_visits_and_one_repeat_patient_per_week
+  def test_demo_schedule_has_five_daily_visits_and_bounded_repeat_patients
     first_day = TEST_NOW.to_date.prev_month.beginning_of_month
     austin_days = (first_day..TEST_NOW.to_date.end_of_month).reject(&:sunday?)
-    phoenix_days = (first_day..TEST_NOW.to_date.prev_month.end_of_month).reject(&:sunday?)
+    phoenix_days = (first_day..TEST_NOW.to_date.end_of_month).reject(&:sunday?)
     expected_clinic_days = austin_days.length + phoenix_days.length
     expected_clinic_weeks = [austin_days, phoenix_days].sum { |days| days.map(&:beginning_of_week).uniq.length }
     Database.open do |db|
@@ -189,7 +189,13 @@ class SeedTest < Minitest::Test
           GROUP BY clinic_id,week
         SQL
         assert_equal expected_clinic_weeks, weeks.length
-        assert weeks.all? { |week| week["max_visits"] <= 3 && week["repeat_patients"] == (week["total"] >= 15 ? 1 : 0) }
+        weeks.each do |week|
+          # The current Phoenix comparison backfill uses one patient per appointment.
+          repeated_schedule = week["clinic_id"] == 1 || week["week"].to_date < TEST_NOW.to_date.beginning_of_month
+          expected_repeats = repeated_schedule && week["total"] >= 15 ? 1 : 0
+          assert_operator week["max_visits"], :<=, 3
+          assert_equal expected_repeats, week["repeat_patients"], week.inspect
+        end
         visits_per_patient = db.first_row(<<~SQL)
           SELECT max(visits) AS maximum FROM (
             SELECT count(*) AS visits FROM pms.appointments GROUP BY patient_id
