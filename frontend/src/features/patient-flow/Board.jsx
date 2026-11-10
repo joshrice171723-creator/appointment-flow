@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { usePage } from '../../shared/usePage';
 import { Frame, IssuePill, ResolutionSummary } from '../../shared/ui';
 import { params, states, workSummary } from '../../shared/constants';
@@ -64,8 +64,50 @@ function WorkCard({ followUp, clinic }) {
           </>
         )}
       </div>
-      {showLatestAction && <p className="last-action">{followUp.latest}</p>}
+      {isResolved && showLatestAction && <p className="last-action">{followUp.latest}</p>}
     </a>
+  );
+}
+
+const activePageSizes = [10, 20, 30];
+
+function ActiveQueue({ state, matching, clinic, pageSize, changePageSize, emptyMessage }) {
+  const [page, setPage] = useState(1);
+  const total = matching.length;
+  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  const currentPage = Math.min(page, lastPage);
+  const start = (currentPage - 1) * pageSize;
+  const label = states[state];
+
+  useEffect(() => {
+    setPage((previousPage) => Math.min(previousPage, lastPage));
+  }, [lastPage]);
+
+  return (
+    <>
+      <div className="queue-pagination" role="group" aria-label={label + ' pagination'}>
+        <label>
+          Per page
+          <select value={pageSize} onChange={(event) => {
+            changePageSize(Number(event.target.value));
+            setPage(1);
+          }}>
+            {activePageSizes.map((size) => <option key={size}>{size}</option>)}
+          </select>
+        </label>
+        <span role="status">{total ? (start + 1) + '–' + Math.min(start + pageSize, total) + ' of ' + total : '0 of 0'}</span>
+        <div className="queue-page-buttons">
+          <button type="button" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+          <button type="button" disabled={currentPage === lastPage} onClick={() => setPage(currentPage + 1)}>Next</button>
+        </div>
+      </div>
+      <div className="queue-cards">
+        {matching.slice(start, start + pageSize).map((followUp) => (
+          <WorkCard key={followUp.id} followUp={followUp} clinic={clinic} />
+        ))}
+        {!total && emptyMessage}
+      </div>
+    </>
   );
 }
 
@@ -78,7 +120,8 @@ export default function Board() {
   );
   const [search, setSearch] = useState('');
   const [issueFilter, setIssueFilter] = useState('all');
-  const [limits, setLimits] = useState({});
+  const [pageSizes, setPageSizes] = useState({});
+  const [resolvedLimit, setResolvedLimit] = useState(24);
   const searchText = search.trim().toLowerCase();
   const results = cases.filter((followUp) =>
     followUp.name.toLowerCase().includes(searchText)
@@ -175,9 +218,15 @@ export default function Board() {
               (a.no_response_start_at || '9999').localeCompare(b.no_response_start_at || '9999'),
             );
           }
-          const limit = limits[state] || 24;
+          const isActive = state !== 'resolved';
+          const emptyMessage = (
+            <div className="empty-column">
+              <strong>No matching work</strong>
+              <p>{searchText ? 'Try a different patient name.' : 'New follow-ups will appear here.'}</p>
+            </div>
+          );
           return (
-            <section className={'column ' + state} key={state}>
+            <section className={'column ' + state + (isActive ? ' active-queue' : '')} key={state}>
               <div className="column-heading">
                 <h2>
                   <span className="column-dot" />
@@ -185,25 +234,26 @@ export default function Board() {
                 </h2>
                 <p>{workSummary[state]}</p>
               </div>
-              {matching.slice(0, limit).map((followUp) => (
-                <WorkCard key={followUp.id} followUp={followUp} clinic={clinic} />
-              ))}
-              {!matching.length && (
-                <div className="empty-column">
-                  <strong>No matching work</strong>
-                  <p>
-                    {search.trim()
-                      ? 'Try a different patient name.'
-                      : 'New follow-ups will appear here.'}
-                  </p>
-                </div>
-              )}
-              {matching.length > limit && (
-                <button
-                  onClick={() => setLimits({ ...limits, [state]: limit + 24 })}
-                >
-                  Show more {states[state].toLowerCase()} cases
-                </button>
+              {isActive ? (
+                <ActiveQueue
+                  key={JSON.stringify([filter, searchText, issueFilter])}
+                  state={state}
+                  matching={matching}
+                  clinic={clinic}
+                  pageSize={pageSizes[state] ?? activePageSizes[0]}
+                  changePageSize={(size) => setPageSizes((current) => ({ ...current, [state]: size }))}
+                  emptyMessage={emptyMessage}
+                />
+              ) : (
+                <>
+                  {matching.slice(0, resolvedLimit).map((followUp) => (
+                    <WorkCard key={followUp.id} followUp={followUp} clinic={clinic} />
+                  ))}
+                  {!matching.length && emptyMessage}
+                  {matching.length > resolvedLimit && (
+                    <button onClick={() => setResolvedLimit((limit) => limit + 24)}>Show more resolved cases</button>
+                  )}
+                </>
               )}
             </section>
           );
