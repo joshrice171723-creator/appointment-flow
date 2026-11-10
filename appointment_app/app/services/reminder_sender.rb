@@ -66,9 +66,10 @@ class ReminderSender
     return 0 if pending_change || !within_outreach_window?(visit)
 
     contact = @contact_policy.for_visit(visit)
-    blocker = ContactPolicy::HOLD_MESSAGES[@contact_policy.hold_code(visit, contact: contact)]
-    destinations = blocker ? {} : @contact_policy.destinations(visit, contact: contact, opt_outs: opt_outs)
-    blocker ||= "No permitted SMS or email channel. Check permissions and opt-outs." if destinations.empty?
+    hold_code = @contact_policy.hold_code(visit, contact: contact)
+    destinations = hold_code ? {} : @contact_policy.destinations(visit, contact: contact, opt_outs: opt_outs)
+    blocker = @contact_policy.issue_reason(visit, contact: contact, hold_code: hold_code,
+      destinations: destinations, opt_outs: opt_outs)
     reconcile_contact_work(visit, blocker: blocker, responded: responded, open_issues: open_issues)
     review_pending = open_issues.any? { |issue| %w[patient ambiguous_reply].include?(issue.code) }
     return 0 if blocker || !send_reminders || review_pending
@@ -96,7 +97,7 @@ class ReminderSender
       return
     end
     if codes.include?("contact")
-      @follow_ups.close_visit_follow_ups(visit, "A permitted reminder channel is available again.", codes: ["contact"])
+      @follow_ups.close_visit_follow_ups(visit, ContactPolicy::CHANNEL_RESTORED, codes: ["contact"])
     end
     if needs_response
       @follow_ups.issue(visit, "no_response", "No reply and the appointment is within 48 hours. Contact the patient.")

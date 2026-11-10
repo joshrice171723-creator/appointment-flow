@@ -5,6 +5,7 @@ class OperationsQuery
     patient ambiguous_reply other resolved open total decline_replies affirmative_review
     yes_call_replies yes_call_with_follow_up
   ].freeze
+  CONTACT_REASONS = ContactPolicy::HOLD_MESSAGES.merge(ContactPolicy::ISSUE_REASONS).invert.freeze
 
   def self.call(flow)
     new(flow.now).call
@@ -104,13 +105,26 @@ class OperationsQuery
   end
 
   def count_follow_up_issues
-    FollowUpIssue.includes(:visit).find_each do |issue|
+    FollowUpIssue.includes(:visit, :resolution_event).find_each do |issue|
       visit = issue.visit
-      counts = row_for(clinic_id: visit.clinic_id, start_at: visit.start_at).fetch("follow_up")
+      row = row_for(clinic_id: visit.clinic_id, start_at: visit.start_at)
+      counts = row.fetch("follow_up")
       category = %w[contact no_response delivery patient ambiguous_reply].include?(issue.code) ? issue.code : "other"
       counts[category] += 1
       counts["total"] += 1
       counts[issue.resolved_at ? "resolved" : "open"] += 1
+      if issue.code == "contact"
+        reason = CONTACT_REASONS.fetch(issue.reason, :other)
+        holds = row.fetch("contact_holds")[reason] ||= { "open" => 0, "restored" => 0, "otherwise_resolved" => 0 }
+        resolution = if !issue.resolved_at
+          "open"
+        elsif issue.resolution_event&.body == ContactPolicy::CHANNEL_RESTORED
+          "restored"
+        else
+          "otherwise_resolved"
+        end
+        holds[resolution] += 1
+      end
     end
   end
 
@@ -157,6 +171,7 @@ class OperationsQuery
       "outcome_month" => month,
       "message_ids" => Set.new,
       "reply_events" => {},
+      "contact_holds" => {},
       "follow_up" => FOLLOW_UP_COUNTS.index_with(0)
     )
   end

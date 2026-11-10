@@ -3,6 +3,20 @@ import { usePage } from '../usePage';
 import { Frame } from '../ui';
 import { monthName, percentage } from '../format';
 
+const contactHoldLabels = {
+  missing_age: 'Missing birthdate',
+  missing_phone: 'Missing phone with no usable email',
+  invalid_phone: 'Invalid phone with no usable email',
+  authorized_adult: 'Missing authorization for an adult contact',
+  language: 'Language needs review',
+  permission: 'No permitted reminder channel',
+  opt_out: 'SMS opt-out with no permitted email',
+  appointment_time: 'Appointment time needs review',
+  patient_mapping: 'Patient mapping needs review',
+  no_contact: 'No usable contact details',
+  other: 'Other contact hold',
+};
+
 const followUpGroups = [
   ['Contact records and recipients', [
     ['missing_birthdate', 'Visits with no birthdate on file'],
@@ -40,6 +54,9 @@ export default function Operations() {
   const periods = [...months].reverse();
   const clinics = page.data?.clinics || [];
   const monthRows = rows.filter((row) => row.outcome_month === month);
+  const contactHolds = monthRows.flatMap((row) =>
+    Object.entries(row.contact_holds || {}).map(([reason, counts]) => ({ clinic: row.clinic, reason, counts })),
+  );
   const total = (field) => monthRows.reduce((sum, row) => sum + row[field], 0);
   const completed = total('completed');
   const appointments = total('total');
@@ -210,10 +227,40 @@ export default function Operations() {
           </div>
         )}
       </section>
+      {contactHolds.length > 0 && (
+        <section className="panel">
+          <h2>Contact holds · {monthName(month)}</h2>
+          <p>These counts show issues that were opened, even after the patient record was corrected.</p>
+          <div className="table-wrap" role="region" aria-label="Contact holds by reason" tabIndex={0}>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Clinic</th>
+                  <th scope="col">Reason</th>
+                  <th scope="col">Still open</th>
+                  <th scope="col">Reminder channel restored</th>
+                  <th scope="col">Resolved another way</th>
+                </tr>
+              </thead>
+              <tbody>
+                {contactHolds.map(({ clinic, reason, counts }) => (
+                  <tr key={clinic + reason}>
+                    <td>{clinic}</td>
+                    <th scope="row">{contactHoldLabels[reason] || contactHoldLabels.other}</th>
+                    <td>{counts.open}</td>
+                    <td>{counts.restored}</td>
+                    <td>{counts.otherwise_resolved}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {month && (
         <section className="panel">
           <h2>Contact and follow-up · {monthName(month)}</h2>
-          <p>Counts use the appointment month and include upcoming visits. A missing or invalid phone number can still allow email or contact through an authorized adult. A visit can have more than one issue.</p>
+          <p>Counts use the appointment month and include upcoming visits. The contact record counts reflect what is on file now. A visit can have more than one issue.</p>
           <div className="table-wrap" role="region" aria-label="Contact and follow-up counts" tabIndex={0}>
             <table>
               <thead>

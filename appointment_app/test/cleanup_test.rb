@@ -27,8 +27,15 @@ class CleanupTest < Minitest::Test
         flow.contact_policy.define_singleton_method(:hold) { |_record, **_options| "Contact details are unavailable." }
         flow.run(1)
         issue = flow.execute_sql_first_row("SELECT code,reason FROM desk.issues WHERE visit_id=$1", visit.id)
-        assert_equal ["contact", "No valid phone or email on file."], issue.values_at("code", "reason")
+        assert_equal ["contact", ContactPolicy::ISSUE_REASONS.fetch(:missing_phone)], issue.values_at("code", "reason")
         assert_nil flow.execute_sql_first_row("SELECT 1 FROM desk.message_items WHERE visit_id=$1", visit.id)
+
+        Patient.where(id: visit.patient_id).update_all(wireless_phone: "737-556-0456")
+        flow.run(1)
+        corrected = FollowUpIssue.find_by!(visit_id: visit.id, code: "contact")
+        assert corrected.resolved_at
+        assert_equal ContactPolicy::CHANNEL_RESTORED, corrected.resolution_event.body
+        assert visit.messages.sent.exists?
       end
     end
   end

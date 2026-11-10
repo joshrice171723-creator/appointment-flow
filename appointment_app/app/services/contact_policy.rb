@@ -73,6 +73,13 @@ class ContactPolicy
     no_contact: "No valid phone or email on file.",
     language: "Arrange a conversation in the patient's preferred language."
   }.freeze
+  ISSUE_REASONS = {
+    missing_phone: "No phone number on file and no usable email.",
+    invalid_phone: "Invalid phone number on file and no usable email.",
+    permission: "No permitted SMS or email channel. Check permissions and opt-outs.",
+    opt_out: "The recipient opted out of SMS and has no permitted email channel."
+  }.freeze
+  CHANNEL_RESTORED = "A permitted reminder channel is available again.".freeze
 
   def for_visit(visit)
     recipient(patient: visit.patient, permission: visit.contact_permission, timezone: visit.timezone)
@@ -99,6 +106,17 @@ class ContactPolicy
     end
     channels[EMAIL_CHANNEL] = contact.email if contact.email && visit.email_permitted?
     channels
+  end
+
+  def issue_reason(visit, contact:, hold_code:, destinations:, opt_outs:)
+    if hold_code == :no_contact
+      return ISSUE_REASONS.fetch(contact.phone_on_file.blank? ? :missing_phone : :invalid_phone)
+    end
+    return HOLD_MESSAGES.fetch(hold_code) if hold_code
+    return if destinations.any?
+
+    opted_out = visit.sms_permitted? && opt_outs.include?(contact.phone)
+    ISSUE_REASONS.fetch(opted_out ? :opt_out : :permission)
   end
 
   private
