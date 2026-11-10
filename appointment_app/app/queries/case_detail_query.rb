@@ -6,14 +6,17 @@ class CaseDetailQuery
     end
     patient = ContactProfilesQuery.call(clinic.id, patient_id: entry.patient_id).first
     if patient
+      permission = patient.contact_permission_for(clinic.id)
       contact = ContactPolicy.new(now).recipient(
-        patient: patient, permission: patient.contact_permission_for(clinic.id), timezone: clinic.setting.timezone
+        patient: patient, permission: permission, timezone: clinic.setting.timezone
       )
       phone_on_file = contact ? contact.phone_on_file : patient.wireless_phone
       contact_fields = contact&.to_h&.slice(:phone, :email, :language)
       contact_fields[:name] = contact.name if contact&.name
       person = {
+        "id" => patient.id,
         "name" => patient.display_name,
+        "authorized_guardian_id" => (patient.guarantor_id if permission&.authorized_guarantor_id == patient.guarantor_id),
         "contact" => contact_fields,
         "phone_on_file" => phone_on_file.presence
       }

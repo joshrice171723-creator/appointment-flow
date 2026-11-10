@@ -5,6 +5,7 @@ import { monthName, percentage } from '../format';
 
 const contactHoldLabels = {
   missing_age: 'Missing birthdate',
+  conflicting_details: 'Conflicting PMS and local details',
   missing_phone: 'Missing phone with no usable email',
   invalid_phone: 'Invalid phone with no usable email',
   authorized_adult: 'Missing authorization for an adult contact',

@@ -42,26 +42,28 @@ class ContactPolicy
 
   def recipient(patient:, permission:, timezone:)
     zone = Time.find_zone(timezone)
-    return unless patient && zone
+    return unless patient && zone && !patient.contact_details_conflicted?
 
     today = now.in_time_zone(zone).to_date
-    return unless patient.birthdate && patient.birthdate <= today
+    birthdate = patient.effective_detail("birthdate")
+    return unless birthdate && birthdate <= today
 
     adult_cutoff = today << (ADULT_AGE_YEARS * 12)
-    adult = if patient.birthdate <= adult_cutoff
+    adult = if birthdate <= adult_cutoff
       patient
     else
       authorized_guarantor(patient, permission, adult_cutoff)
     end
-    return unless adult
+    return unless adult && !adult.contact_details_conflicted?
 
+    phone_on_file = adult.effective_detail("wireless_phone")
     Recipient.new(
       id: adult.id,
       name: (adult.display_name if adult.id != patient.id),
-      phone: phone(adult.wireless_phone),
-      email: address(adult.email),
-      language: adult.preferred_language,
-      phone_on_file: adult.wireless_phone
+      phone: phone(phone_on_file),
+      email: address(adult.effective_detail("email")),
+      language: adult.effective_detail("preferred_language"),
+      phone_on_file: phone_on_file
     )
   end
 
@@ -69,6 +71,7 @@ class ContactPolicy
     patient_mapping: "Patient mapping needs review.",
     appointment_time: "Appointment time needs review.",
     missing_age: "Verify the patient's age and authorized contact.",
+    conflicting_details: "Review conflicting PMS and locally verified patient details before sending reminders.",
     authorized_adult: "Verify an authorized adult before contacting this patient.",
     no_contact: "No valid phone or email on file.",
     language: "Arrange a conversation in the patient's preferred language."
@@ -88,7 +91,8 @@ class ContactPolicy
   def hold_code(visit, contact: for_visit(visit))
     return :patient_mapping unless visit.patient
     return :appointment_time if !visit.starts_at_utc || visit.start_at.sunday?
-    return :missing_age unless visit.patient.birthdate
+    return :conflicting_details if contact_details_conflicted?(visit)
+    return :missing_age unless visit.patient.effective_detail("birthdate")
     return :authorized_adult unless contact
     return :no_contact unless contact.phone || contact.email
 
@@ -121,11 +125,24 @@ class ContactPolicy
 
   private
 
+  def contact_details_conflicted?(visit)
+    patient = visit.patient
+    return true if patient.contact_details_conflicted?
+
+    birthdate = patient.effective_detail("birthdate")
+    cutoff = now.in_time_zone(visit.timezone).to_date << (ADULT_AGE_YEARS * 12)
+    return false unless birthdate && birthdate > cutoff
+
+    guardian = visit.contact_permission&.authorized_guarantor
+    guardian && guardian.id == patient.guarantor_id && guardian.contact_details_conflicted?
+  end
+
   def authorized_guarantor(patient, permission, adult_cutoff)
     guardian = permission&.authorized_guarantor
     return unless guardian && guardian.id == patient.guarantor_id
     return if guardian.id == patient.id
-    return unless guardian.birthdate && guardian.birthdate <= adult_cutoff
+    birthdate = guardian.effective_detail("birthdate")
+    return unless birthdate && birthdate <= adult_cutoff
 
     guardian
   end

@@ -12,8 +12,8 @@ class Visit < ApplicationRecord
   has_many :issues, class_name: "FollowUpIssue"
 
   scope :with_context, -> {
-    includes(:appointment, :clinic, :clinic_setting, :patient,
-             contact_permission: :authorized_guarantor)
+    includes(:appointment, :clinic, :clinic_setting, patient: :active_detail_verifications,
+             contact_permission: { authorized_guarantor: :active_detail_verifications })
   }
 
   delegate :timezone, :sender, to: :clinic_setting

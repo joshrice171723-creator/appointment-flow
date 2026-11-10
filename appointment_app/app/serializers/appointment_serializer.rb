@@ -12,6 +12,7 @@ class AppointmentSerializer
     issues = @issues&.map { |issue| issue.attributes.slice("visit_id", "case_id", "code") }
     fields = {
       "appointment_id" => @visit&.appointment_id || @appointment.id,
+      "patient_id" => @visit ? @visit.patient&.id : @appointment.patient_id,
       "start_at" => @visit&.start_at || @appointment.start_at,
       "confirmed_at" => @visit&.confirmed_at,
       "name" => @visit ? @visit.patient_name : @appointment.patient.display_name,

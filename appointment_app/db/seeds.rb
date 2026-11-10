@@ -25,10 +25,12 @@ ApplicationRecord.transaction do
   if ENV["ASSESSMENT_REMINDERS_START"].present?
     require_relative "assessment_history"
     require_relative "assessment_task_examples"
+    require_relative "assessment_patient_details"
     # Import again so the ordinary permission policy sees newly configured clinics.
     PmsSnapshot.new.refresh
     now = ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current
     AssessmentTaskExamples.new(now: now).replay
+    AssessmentPatientDetails.new(now: now).replay
     AssessmentHistory.new(launch: Date.iso8601(ENV.fetch("ASSESSMENT_REMINDERS_START")), now: now).replay
   end
 end

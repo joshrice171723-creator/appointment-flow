@@ -14,7 +14,7 @@ module AppointmentFlow
     config.secret_key_base = ENV.fetch("SECRET_KEY_BASE") { SecureRandom.hex(64) }
     config.session_store :cookie_store, key: "_appointment_flow", same_site: :lax
     config.public_file_server.enabled = true
-    config.filter_parameters += %i[body note key token]
+    config.filter_parameters += %i[body note key token verified_value]
     config.logger = ActiveSupport::Logger.new($stderr)
   end
 end

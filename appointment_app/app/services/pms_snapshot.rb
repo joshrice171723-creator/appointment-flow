@@ -9,10 +9,14 @@ class PmsSnapshot
 
   CACHE_MODELS = { "clinics" => Clinic, "patients" => Patient, "appointments" => Appointment }.freeze
 
-  def refresh
+  def initialize(read_snapshot: -> { PmsReplica.read })
+    @read_snapshot = read_snapshot
+  end
+
+  def refresh(observed_at: nil)
     ApplicationRecord.transaction do
       Database.lock_snapshot
-      import_snapshot
+      import_snapshot(observed_at: observed_at || Time.current)
     end
   end
 
@@ -21,22 +25,30 @@ class PmsSnapshot
 
     ApplicationRecord.transaction do
       Database.lock_snapshot
-      import_snapshot if SourceSync.status["stale"]
+      import_snapshot(observed_at: Time.current) if SourceSync.status["stale"]
     end
   end
 
   private
 
   # The cache rows and freshness timestamp commit or roll back together.
-  def import_snapshot
-    snapshot = PmsReplica.read
+  def import_snapshot(observed_at:)
+    snapshot = @read_snapshot.call
     validate_snapshot!(snapshot)
     upsert_source_records(snapshot)
+    reconcile_patient_details(snapshot.fetch("patients"), at: observed_at)
     grant_default_demo_permissions
     mark_missing_scheduled_appointments(snapshot.fetch("appointments"))
     record_sync_time
   rescue KeyError => error
     raise ReminderFlow::Conflict, "PMS snapshot unavailable: #{error.class}."
+  end
+
+  def reconcile_patient_details(patients, at:)
+    patient_ids = patients.to_set { |row| row.fetch("id") }
+    PatientDetailVerification.active.includes(:patient).find_each do |verification|
+      verification.reconcile_source!(at: at) if patient_ids.include?(verification.patient_id)
+    end
   end
 
   def validate_snapshot!(snapshot)

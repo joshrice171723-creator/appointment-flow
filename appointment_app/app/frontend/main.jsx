@@ -6,6 +6,7 @@ import Board from './screens/Board';
 import Appointments from './screens/Appointments';
 import Case from './screens/Case';
 import Patient from './screens/Patient';
+import PatientDetails from './screens/PatientDetails';
 import Operations from './screens/Operations';
 
 const screens = {
@@ -14,5 +15,11 @@ const screens = {
   '/patient': Patient,
   '/operations': Operations,
 };
-const App = path.startsWith('/work/') ? Case : screens[path] || Launch;
+function screenForPath() {
+  if (path.startsWith('/work/')) return Case;
+  if (path.startsWith('/patient-details/')) return PatientDetails;
+  return screens[path] || Launch;
+}
+
+const App = screenForPath();
 createRoot(document.getElementById('root')).render(<App />);

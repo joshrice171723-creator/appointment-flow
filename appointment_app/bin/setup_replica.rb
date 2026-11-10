@@ -27,6 +27,8 @@ if ENV["ASSESSMENT_REMINDERS_START"].present?
     setup = JSON.parse(File.read(ENV.fetch("CLINIC_SETUP_FILE")))
     now = ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current
     AssessmentTaskExamples.seed_replica(now: now, clinics: setup.fetch("messaging_clinics", []), launch: launch)
+    require_relative "../db/assessment_patient_details"
+    AssessmentPatientDetails.seed_replica(now: now, clinics: setup.fetch("messaging_clinics", []))
   end
 end
 

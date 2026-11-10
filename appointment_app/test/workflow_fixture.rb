@@ -22,7 +22,7 @@ class WorkflowFixture
   def self.clear
     # Child records go first so reset respects the database's foreign keys.
     [FollowUpIssue, ActivityEvent, MessageItem, Message, FollowUpCase, Visit,
-     OptOut, ContactPermission, StaffMember, ClinicSetting, ReportingClinicZone,
+     OptOut, ContactPermission, PatientDetailVerification, StaffMember, ClinicSetting, ReportingClinicZone,
      DemoState, SourceSync, Appointment, Patient, Clinic].each(&:delete_all)
   end
 

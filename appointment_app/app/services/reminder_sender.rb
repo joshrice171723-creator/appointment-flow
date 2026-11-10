@@ -70,7 +70,8 @@ class ReminderSender
     destinations = hold_code ? {} : @contact_policy.destinations(visit, contact: contact, opt_outs: opt_outs)
     blocker = @contact_policy.issue_reason(visit, contact: contact, hold_code: hold_code,
       destinations: destinations, opt_outs: opt_outs)
-    reconcile_contact_work(visit, blocker: blocker, responded: responded, open_issues: open_issues)
+    reconcile_contact_work(visit, blocker: blocker, conflicted: hold_code == :conflicting_details,
+      responded: responded, open_issues: open_issues)
     review_pending = open_issues.any? { |issue| %w[patient ambiguous_reply].include?(issue.code) }
     return 0 if blocker || !send_reminders || review_pending
 
@@ -86,14 +87,14 @@ class ReminderSender
     initial_at.nil? || @now >= initial_at
   end
 
-  def reconcile_contact_work(visit, blocker:, responded:, open_issues:)
+  def reconcile_contact_work(visit, blocker:, conflicted:, responded:, open_issues:)
     needs_response = !blocker && !visit.confirmed_at && !responded && visit.starts_at_utc <= @now + NO_RESPONSE_LEAD_TIME
     codes = open_issues.map(&:code)
     if codes.include?("no_response") && !needs_response
       @follow_ups.close_visit_follow_ups(visit, "The visit no longer needs a no-response follow-up.", codes: ["no_response"])
     end
     if blocker
-      @follow_ups.issue(visit, "contact", blocker) unless visit.confirmed_at
+      @follow_ups.issue(visit, "contact", blocker) if conflicted || !visit.confirmed_at
       return
     end
     if codes.include?("contact")

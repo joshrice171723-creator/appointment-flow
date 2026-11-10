@@ -164,6 +164,7 @@ export default function Appointments() {
                   <td>
                     <strong>{visit.name}</strong>
                     <small>Appointment #{visit.appointment_id}</small>
+                    {visit.patient_id && <small><a href={'/patient-details/' + visit.patient_id}>Patient details</a></small>}
                   </td>
                   <td>
                     {formatWallTime(visit.start_at)}

@@ -20,6 +20,39 @@ class DeskController < ApplicationController
     render json: CaseDetailQuery.call(entry, staff, clinic)
   end
 
+  def patient_details
+    _, clinic = staff_scope
+    patient = scoped_patient(clinic.id)
+    active = patient.active_detail_verifications.includes(:staff).index_by(&:field)
+    details = PatientDetailVerification::FIELDS.map do |field, label|
+      verification = active[field]
+      {
+        field: field, label: label, pms_value: patient.read_attribute(field),
+        verified_value: verification&.verified_value, verified_at: verification&.verified_at,
+        verified_by: verification&.staff&.name, conflict: verification&.conflicted_at.present?,
+        matches_pms: verification&.aligned_at.present? && !verification.conflicted_at,
+        token: PatientDetailVerification.review_token(patient, field, verification)
+      }
+    end
+    render json: { patient_name: patient.display_name, clinic: ClinicSerializer.as_json(clinic), details: details }
+  end
+
+  def verify_patient_detail
+    staff, clinic = staff_scope
+    scoped_patient(clinic.id)
+    fields = params.permit(:field, :verified_value, :token)
+    PmsSnapshot.new.refresh
+
+    ApplicationRecord.transaction do
+      Database.lock_snapshot
+      staff, clinic = staff_scope(clinic_id: clinic.id)
+      patient = scoped_patient(clinic.id)
+      PatientDetailVerification.record!(patient: patient, staff: staff, field: fields[:field],
+        value: fields[:verified_value], token: fields[:token])
+    end
+    render json: { message: "Patient detail verified in Appointment Flow." }
+  end
+
   def work
     entry, staff = scoped_case
     action = RecordFollowUp.new(
@@ -58,5 +91,15 @@ class DeskController < ApplicationController
     record = FollowUpCase.includes(:owner).find_by(id: params[:id].to_i)
     require_access(record)
     [record, *staff_scope(clinic_id: record.clinic_id)]
+  end
+
+  def scoped_patient(clinic_id)
+    patients = ContactProfilesQuery.scope(clinic_id)
+    guardians = ContactPermission.where(clinic_id: clinic_id, patient_id: patients.select(:id))
+      .joins(:patient).where("desk.people.authorized_guarantor_id = pms.patients.guarantor_id")
+      .select(:authorized_guarantor_id)
+    patient = patients.or(Patient.where(id: guardians)).find_by(id: params[:id])
+    require_access(patient)
+    patient
   end
 end

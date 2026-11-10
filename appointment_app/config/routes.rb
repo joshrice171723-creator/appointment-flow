@@ -4,6 +4,7 @@ Rails.application.routes.draw do
   get "/front-desk",   to: "workspaces#index"
   get "/appointments", to: "workspaces#index"
   get "/work/:id",     to: "workspaces#index"
+  get "/patient-details/:id", to: "workspaces#index"
   get "/patient",      to: "workspaces#index"
   get "/operations",   to: "workspaces#index"
 
@@ -16,6 +17,8 @@ Rails.application.routes.draw do
   get  "/api/board",        to: "desk#board"
   get  "/api/work/:id",     to: "desk#case_detail"
   post "/api/work/:id",     to: "desk#work"
+  get  "/api/patient-details/:id", to: "desk#patient_details"
+  post "/api/patient-details/:id", to: "desk#verify_patient_detail"
 
   # API: patient inbox and replies
   get  "/api/patient",                 to: "patients#patient_inbox"

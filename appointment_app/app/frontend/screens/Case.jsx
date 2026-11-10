@@ -160,6 +160,10 @@ export default function Case() {
               {person && (
                 <section className="panel contact">
                   <h2>Contact</h2>
+                  {person.id && <p><a href={'/patient-details/' + person.id}>Verify patient details</a></p>}
+                  {person.authorized_guardian_id && (
+                    <p><a href={'/patient-details/' + person.authorized_guardian_id}>Verify authorized adult details</a></p>
+                  )}
                   <dl>
                     {person.contact?.name && (
                       <>
@@ -167,7 +171,7 @@ export default function Case() {
                         <dd>{person.contact.name}</dd>
                       </>
                     )}
-                    <dt>Phone on file in PMS</dt>
+                    <dt>Phone on file</dt>
                     <dd className="break">
                       {person.phone_on_file || 'No phone on file'}
                       {person.phone_on_file &&
