@@ -34,6 +34,16 @@ class ReportingTest < Minitest::Test
     refute row.key?("on_time")
   end
 
+  def test_operations_counts_open_work_on_upcoming_appointments
+    enter("apex")
+
+    november = report("2026-11", 1)
+    counts = november.fetch("follow_up")
+    assert_operator counts.fetch("open"), :>, 0
+    assert_equal counts.fetch("total"), counts.fetch("open") + counts.fetch("resolved")
+    assert_equal november.fetch("total"), november.values_at("completed", "canceled", "rescheduled", "unknown").sum
+  end
+
   def test_operations_separates_missing_details_guardian_sends_and_reply_work
     travel_to(Time.iso8601("2026-11-30T12:00:00-06:00"))
     enter("apex")

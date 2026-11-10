@@ -22,6 +22,12 @@ end
 if ENV["ASSESSMENT_REMINDERS_START"].present?
   launch = Date.iso8601(ENV.fetch("ASSESSMENT_REMINDERS_START"))
   ReplicaSeed.backfill_history(first_day: launch.prev_month.beginning_of_month)
+  if ENV["CLINIC_SETUP_FILE"].present?
+    require_relative "../db/assessment_task_examples"
+    setup = JSON.parse(File.read(ENV.fetch("CLINIC_SETUP_FILE")))
+    now = ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current
+    AssessmentTaskExamples.seed_replica(now: now, clinics: setup.fetch("messaging_clinics", []))
+  end
 end
 
 reader = URI(ENV.fetch("PMS_READER_URL", "postgresql://pms_reader@127.0.0.1:55439/apex_pms_contact_demo"))

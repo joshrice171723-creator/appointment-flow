@@ -25,10 +25,12 @@ Database.open do |db|
 
     if ENV["ASSESSMENT_REMINDERS_START"].present?
       require_relative "assessment_history"
+      require_relative "assessment_task_examples"
       # Import again so the ordinary permission policy sees newly configured clinics.
       ReminderFlow.new(db).import_snapshot
-      AssessmentHistory.new(db, launch: Date.iso8601(ENV.fetch("ASSESSMENT_REMINDERS_START")),
-        now: ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current).replay
+      now = ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current
+      AssessmentHistory.new(db, launch: Date.iso8601(ENV.fetch("ASSESSMENT_REMINDERS_START")), now: now).replay
+      AssessmentTaskExamples.new(db, now: now).replay
     end
   end
 end

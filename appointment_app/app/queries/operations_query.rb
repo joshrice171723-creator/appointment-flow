@@ -2,7 +2,7 @@ class OperationsQuery
   COUNTS = %w[total completed canceled rescheduled unknown messaged replied patient_confirmed].freeze
   FOLLOW_UP_COUNTS = %w[
     missing_birthdate missing_phone invalid_phone guardian_visits contact no_response delivery
-    patient ambiguous_reply other resolved total decline_replies affirmative_review
+    patient ambiguous_reply other resolved open total decline_replies affirmative_review
     yes_call_replies yes_call_with_follow_up
   ].freeze
 
@@ -23,15 +23,12 @@ class OperationsQuery
     Appointment.includes(:patient).find_each do |appointment|
       revision = revision_key(record: appointment, appointment_id: appointment.id)
       outreach = outreach_by_revision.delete(revision)
-      next unless reportable?(
-        clinic_id: appointment.clinic_id,
-        start_at: appointment.start_at,
-        status: appointment.status
-      )
-
+      recorded = reportable?(clinic_id: appointment.clinic_id, start_at: appointment.start_at, status: appointment.status)
       row = row_for(clinic_id: appointment.clinic_id, start_at: appointment.start_at)
-      row["total"] += 1
-      row[appointment.outcome] += 1
+      if recorded
+        row["total"] += 1
+        row[appointment.outcome] += 1
+      end
       if appointment.patient
         counts = row.fetch("follow_up")
         counts["missing_birthdate"] += 1 if appointment.patient.birthdate.nil?
@@ -42,7 +39,7 @@ class OperationsQuery
           counts["invalid_phone"] += 1
         end
       end
-      count_outreach(row, outreach) if outreach
+      count_outreach(row, outreach, recorded: recorded) if outreach
     end
 
     # Moved or removed visits keep their message history in the original clinic and month.
@@ -109,13 +106,11 @@ class OperationsQuery
   def count_follow_up_issues
     FollowUpIssue.includes(:visit).find_each do |issue|
       visit = issue.visit
-      next unless reportable?(clinic_id: visit.clinic_id, start_at: visit.start_at)
-
       counts = row_for(clinic_id: visit.clinic_id, start_at: visit.start_at).fetch("follow_up")
       category = %w[contact no_response delivery patient ambiguous_reply].include?(issue.code) ? issue.code : "other"
       counts[category] += 1
       counts["total"] += 1
-      counts["resolved"] += 1 if issue.resolved_at
+      counts[issue.resolved_at ? "resolved" : "open"] += 1
     end
   end
 
@@ -166,10 +161,12 @@ class OperationsQuery
     )
   end
 
-  def count_outreach(row, outreach)
-    row.fetch("message_ids").merge(outreach.fetch(:message_ids))
+  def count_outreach(row, outreach, recorded: true)
     row.fetch("reply_events").merge!(outreach.fetch(:reply_events))
     row.fetch("follow_up")["guardian_visits"] += 1 if outreach.fetch(:guardian)
+    return unless recorded
+
+    row.fetch("message_ids").merge(outreach.fetch(:message_ids))
     row["messaged"] += 1
     row["replied"] += 1 if outreach.fetch(:replied)
     row["patient_confirmed"] += 1 if outreach.fetch(:confirmed)

@@ -19,6 +19,7 @@ const followUpGroups = [
   ['Front-desk issues', [
     ['total', 'Issues recorded'],
     ['resolved', 'Issues resolved'],
+    ['open', 'Issues still open'],
     ['contact', 'Contact or permission holds'],
     ['no_response', 'No reply before appointment'],
     ['delivery', 'Delivery failures'],
@@ -215,7 +216,7 @@ export default function Operations() {
       {month && (
         <section className="panel">
           <h2>Contact and follow-up · {monthName(month)}</h2>
-          <p>Counts use the appointment month and cover recorded visits. A missing or invalid phone number can still allow email or contact through an authorized adult. A visit can have more than one issue.</p>
+          <p>Counts use the appointment month and include upcoming visits. A missing or invalid phone number can still allow email or contact through an authorized adult. A visit can have more than one issue.</p>
           <div className="table-wrap" role="region" aria-label="Contact and follow-up counts" tabIndex={0}>
             <table>
               <thead>

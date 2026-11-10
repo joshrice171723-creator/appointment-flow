@@ -29,6 +29,8 @@ The local assessment starts with a September 2026 baseline and an October 1 remi
 
 Operations reports individual messages sent, visits that received a matched reply, and visits patients confirmed by YES. Counts are grouped by appointment month. September has appointment outcomes without reminder activity.
 
+Setup also creates labeled open and resolved examples for every front-desk issue type and the contact holds supported by the supplied replica. Open examples follow the same lifecycle as other tasks. The app creates their sends, replies, issues, and resolution records through its workflows. Operations includes upcoming visits in its contact and follow-up section.
+
 The assessment assumes messaging permission is granted until revoked. Import creates SMS/email grants for new patient/clinic pairs at messaging-enabled clinics and preserves revocations and opt-outs. The supplied PMS schema has no consent fields. Guardian authorization is separate and import never grants it automatically.
 
 Setup creates five appointments per open day, Monday–Saturday, with the previous month for comparison and upcoming visits through at least the next ten days. All patients are named Demo Patient with compact database IDs. Dates are set once. Past statuses are seeded directly. Future visits stay scheduled until the source changes; elapsed time alone does not establish attendance.
