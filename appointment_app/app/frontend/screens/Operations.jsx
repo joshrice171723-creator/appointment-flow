@@ -34,12 +34,9 @@ export default function Operations() {
   const [selectedMonth, setSelectedMonth] = useState('');
   const rows = page.data?.rows || [];
   const months = [...new Set(rows.map((row) => row.outcome_month))];
-  const latestCompleted = months.find(
-    (value) => value < page.data?.activity_month,
-  );
   const month = months.includes(selectedMonth)
     ? selectedMonth
-    : latestCompleted || months[0] || '';
+    : months.find((value) => value === page.data?.activity_month) || months[0] || '';
   const periods = [...months].reverse();
   const clinics = page.data?.clinics || [];
   const monthRows = rows.filter((row) => row.outcome_month === month);
