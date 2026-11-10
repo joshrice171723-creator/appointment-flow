@@ -35,10 +35,6 @@ class WorkspacesController < ApplicationController
         switch_workspace
         session[:patient] = true
         { path: "/patient" }
-      when "demo"
-        switch_workspace
-        session[:demo] = true
-        { path: "/demo" }
       else
         raise ReminderFlow::Conflict, "Choose a workspace."
       end
@@ -48,6 +44,6 @@ class WorkspacesController < ApplicationController
   private
 
   def switch_workspace
-    %i[staff operations patient demo].each { |role| session.delete(role) }
+    %i[staff operations patient].each { |role| session.delete(role) }
   end
 end

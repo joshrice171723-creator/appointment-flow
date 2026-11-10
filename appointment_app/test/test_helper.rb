@@ -4,6 +4,7 @@ require "minitest/autorun"
 require "rack/test"
 require "pg"
 require "active_support/testing/time_helpers"
+require_relative "workflow_fixture"
 
 TEST_NOW = Time.iso8601("2026-11-05T10:00:00-06:00")
 app_database = URI(ENV.fetch("DENTAL_DATABASE_URL"))
@@ -34,7 +35,11 @@ if existing.include?(app_name)
     db.exec("DROP SCHEMA IF EXISTS desk CASCADE; DROP SCHEMA IF EXISTS pms CASCADE; DROP TABLE IF EXISTS public.schema_migrations; DROP TABLE IF EXISTS public.ar_internal_metadata")
   end
 end
+ENV.delete("CLINIC_SETUP_FILE")
 load Rails.root.join("bin/setup.rb")
+Database.open do |db|
+  db.transaction { WorkflowFixture.load(db, now: TEST_NOW) }
+end
 
 class Minitest::Test
   include ActiveSupport::Testing::TimeHelpers
@@ -52,7 +57,7 @@ class Minitest::Test
     if Minitest::Test.demo_fixture_dirty
       Database.open do |db|
         db.transaction do
-          DemoSeed.clear
+          WorkflowFixture.clear
           Minitest::Test.demo_fixture_rows.each do |model, rows|
             model.insert_all!(rows.map(&:dup)) unless rows.empty?
           end

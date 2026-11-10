@@ -1,7 +1,6 @@
 require_relative "test_helper"
 
 class AuditTest < Minitest::Test
-  self.committed_demo_tests = %w[test_reviewer_can_open_and_reset_without_a_credential]
   include Rack::Test::Methods
 
   def app = Rails.application
@@ -15,21 +14,6 @@ class AuditTest < Minitest::Test
 
   def enter(workspace, **options)
     post "/api/enter", JSON.generate(workspace: workspace, **options)
-  end
-
-  def test_reviewer_can_open_and_reset_without_a_credential
-    source_before = PmsReplica.read
-    enter("demo")
-    assert_equal 200, last_response.status
-    get "/api/demo"
-    assert_equal 200, last_response.status
-    post "/api/demo", JSON.generate(action_name: "reset")
-    assert_equal 200, last_response.status
-    assert_equal "Synthetic walkthrough restored.", JSON.parse(last_response.body).fetch("message")
-    assert_equal source_before, PmsReplica.read
-    Database.open { |db| db.exec("UPDATE desk.demo SET dataset='not-the-demo'") }
-    post "/api/demo", JSON.generate(action_name: "reset")
-    assert_equal 409, last_response.status
   end
 
   def test_calendar_decline_requires_a_whole_message_and_keeps_other_replies

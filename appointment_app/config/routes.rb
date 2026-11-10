@@ -6,7 +6,6 @@ Rails.application.routes.draw do
   get "/work/:id",     to: "workspaces#index"
   get "/patient",      to: "workspaces#index"
   get "/operations",   to: "workspaces#index"
-  get "/demo",         to: "workspaces#index"
 
   # API: workspace selection
   get  "/api/workspaces", to: "workspaces#workspaces"
@@ -25,7 +24,4 @@ Rails.application.routes.draw do
   # API: leadership
   get "/api/operations", to: "operations#operations"
 
-  # API: demo controls
-  get  "/api/demo", to: "demo#demo"
-  post "/api/demo", to: "demo#demo_action"
 end

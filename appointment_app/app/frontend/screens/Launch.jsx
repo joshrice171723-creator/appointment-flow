@@ -41,7 +41,7 @@ export default function Launch() {
               ))}
             </select>
             <label htmlFor="staff">
-              Staff member <span className="hint">local sign-in demo</span>
+              Staff member <span className="hint">local sign-in</span>
             </label>
             <select
               id="staff"
@@ -79,8 +79,7 @@ export default function Launch() {
         <section className="workspace-card patient-entry">
           <h2>Patient</h2>
           <p>
-            Open a demo inbox to see the reminders patients receive and reply by
-            text or email.
+            Read clinic reminders and reply by text or email.
           </p>
           <button
             className="primary wide"
@@ -91,12 +90,6 @@ export default function Launch() {
           </button>
         </section>
       </div>
-      <button
-        disabled={page.busy}
-        onClick={() => page.submit('/enter', { workspace: 'demo' })}
-      >
-        Reset demo
-      </button>
     </Frame>
   );
 }

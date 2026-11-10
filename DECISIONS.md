@@ -39,6 +39,8 @@ When I reviewed setup in RubyMine, I found that SQL scripts handled schema chang
 
 The database changes now belong in versioned Rails migrations, and the example data is built in Ruby. The seeds still give the reviewer useful conversations, replies, and appointment history to explore. I didn't need to keep data or upgrade steps from older copies of this demo. This is a disposable take-home, and being able to rebuild it cleanly matters more than supporting those older copies.
 
+Current setup keeps synthetic data in the replica seed and reads clinic settings and staff from configuration. Messages, replies, and follow-ups now come from the normal application workflows.
+
 The separate dental database still follows the tables in the assignment. Our app still only reads that database. A little SQL remains where PostgreSQL needs it, such as creating database accounts and granting read-only access. The normal table definitions and demo data no longer depend on separate SQL files.
 
 ## User facing Design choices

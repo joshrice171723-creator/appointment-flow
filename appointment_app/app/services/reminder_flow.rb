@@ -6,8 +6,7 @@ class ReminderFlow
 
   class FakeSender
     def deliver(db, channel:, destination:, body:, key:)
-      failed = DemoState.where(id: 1, fail_next: true).update_all(fail_next: false).positive?
-      failed ? ["failed", nil] : ["sent", "fake-#{key}"]
+      ["sent", "fake-#{key}"]
     end
   end
 
@@ -50,15 +49,6 @@ class ReminderFlow
 
     lock_snapshot
     import_snapshot if sync_status["stale"]
-  end
-
-  def restore_demo
-    lock_snapshot
-    @now = nil
-    @contact_policy = @follow_ups = @reminder_sender = nil
-    DemoSeed.clear
-    import_snapshot
-    DemoSeed.load(@db, now: now)
   end
 
   # Call inside the app transaction that also records the staff action or batch.

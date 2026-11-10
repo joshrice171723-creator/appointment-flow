@@ -1,5 +1,23 @@
 const { test, expect } = require('@playwright/test');
 
+async function stubSpanishEmail(page) {
+  await page.route('**/api/patient?clinic=1&patient=103', async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.messages = [{
+      token: 'spanish-email',
+      clinic_id: 1,
+      patient_id: 103,
+      channel: 'Email',
+      body: 'Responda SÍ para confirmar.',
+      created_at: '2026-11-05T16:00:00Z',
+    }];
+    data.replies = [];
+    await route.fulfill({ response, json: data });
+  });
+}
+
+
 test('active work filters reasons and counts down unanswered appointments', async ({ page }) => {
   await page.clock.install({ time: new Date('2030-01-10T12:00:00Z') });
   await page.route('**/api/board?*', async (route) => {
@@ -34,6 +52,7 @@ test('active work filters reasons and counts down unanswered appointments', asyn
 });
 
 test('patient inbox keeps clinic selection, numeric patient order, and free-text replies', async ({ page }) => {
+  await stubSpanishEmail(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Open patient workspace' }).click();
   await expect(page.getByRole('heading', { name: 'Patient inbox' })).toBeVisible();
@@ -51,6 +70,7 @@ test('patient inbox keeps clinic selection, numeric patient order, and free-text
   await expect(page.getByLabel('Your reply')).toHaveValue('Sí, pero llámame mañana.');
   await expect(page.getByRole('button', { name: 'Send reply', exact: true })).toBeEnabled();
   // Do not submit: backend tests cover classification without modifying the reviewer's demo.
+  await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('staff calendar pages dates and keeps patient messaging in its own workspace', async ({ page }) => {
@@ -132,6 +152,29 @@ test('a later decline stays in review rather than the confirmed count', async ({
 });
 
 test('resolved follow-ups keep their outcome and readable activity history', async ({ page }) => {
+  const resolution = { kind: 'confirmed', actor: 'Front desk', reason: 'Patient confirmed by phone.' };
+  const followUp = { id: 901, state: 'resolved', name: 'Resolved fixture', owner: 'Front desk', visits: 1, resolution };
+  await page.route('**/api/board?*', async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    data.cases = [followUp];
+    await route.fulfill({ response, json: data });
+  });
+  await page.route('**/api/work/901', (route) => route.fulfill({
+    json: {
+      case: followUp,
+      clinic: { id: 1, name: 'Austin', timezone: 'America/Chicago' },
+      staff: { name: 'Front desk' },
+      history: [{
+        id: 1,
+        entry_type: 'event',
+        kind: 'confirmed',
+        actor: resolution.actor,
+        body: resolution.reason,
+        created_at: '2026-11-05T16:00:00Z',
+      }],
+    },
+  }));
   await page.goto('/');
   await page.getByRole('button', { name: 'Open front desk' }).click();
   await page.getByRole('button', { name: 'Resolved', exact: true }).click();
@@ -142,6 +185,7 @@ test('resolved follow-ups keep their outcome and readable activity history', asy
   await card.click();
   await expect(page.getByRole('heading', { name: 'Activity log', exact: true })).toBeVisible();
   await expect(page.locator('.timeline li').first()).toBeVisible();
+  await page.unrouteAll({ behavior: 'wait' });
 });
 
 test('an empty API response shows a readable error', async ({ page }) => {
@@ -158,6 +202,7 @@ test('an empty API response shows a readable error', async ({ page }) => {
 });
 
 test('changing patient clears the selected conversation and reply draft', async ({ page }) => {
+  await stubSpanishEmail(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Open patient workspace' }).click();
   await expect(page.getByRole('heading', { name: 'Patient inbox' })).toBeVisible();
@@ -172,4 +217,5 @@ test('changing patient clears the selected conversation and reply draft', async 
   await patients.selectOption('103');
   await expect(page.getByLabel('Your reply')).toHaveValue('');
   await expect(page.locator('.message-history')).toContainText('Responda SÍ');
+  await page.unrouteAll({ behavior: 'wait' });
 });

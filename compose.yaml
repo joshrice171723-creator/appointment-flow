@@ -19,7 +19,10 @@ services:
   setup:
     <<: *app
     command: ["bundle", "exec", "ruby", "bin/setup.rb"]
+    volumes:
+      - "${CLINIC_SETUP_FILE:-./appointment_app/config/clinic-setup.example.json}:/config/clinic-setup.json:ro"
     environment:
+      CLINIC_SETUP_FILE: /config/clinic-setup.json
       APP_ADMIN_URL: postgresql://provisioner:local-setup-only@db/postgres
       PMS_ADMIN_URL: postgresql://provisioner:local-setup-only@db/apex_replica
       PMS_READER_URL: postgresql://pms_reader:local-reader@db/apex_replica

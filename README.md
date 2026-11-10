@@ -1,6 +1,6 @@
 # Appointment Flow
 
-A Rails and React appointment-confirmation demo with synthetic patients, appointments, and SMS/email deliveries. Use a desktop browser. The app reads a separate PostgreSQL replica with a SELECT-only role and stores its own messages, confirmations, and follow-ups in another database.
+A Rails and React appointment-confirmation app for a take-home assessment. The replica supplies synthetic patients and appointments. SMS and email use a local transport. Use a desktop browser. The app reads a separate PostgreSQL replica with a SELECT-only role and stores its own messages, confirmations, and follow-ups in another database.
 
 ## Run with Docker (Linux, macOS, or Windows)
 
@@ -12,18 +12,20 @@ docker compose up --build -d
 
 Open [Appointment Flow](http://localhost:8174/). First startup builds React, installs Ruby dependencies, creates both databases, and seeds dates relative to setup time. The one-time `setup` container exits successfully; `app`, `worker`, `redis`, and `db` stay running. Check startup with `docker compose ps -a` and `docker compose logs setup app worker`.
 
+Compose mounts `appointment_app/config/clinic-setup.example.json` for local clinic settings and staff. Set `CLINIC_SETUP_FILE` to a different host file before startup to use your own settings. Setup creates missing records. It preserves existing settings, staff, and workflow history.
+
 Only port 8174 is published, on loopback. PostgreSQL and Redis stay on the internal Docker network. Compose contains disposable local passwords. The running app receives only its app credential and the SELECT-only replica credential; provisioning credentials belong to setup and tests.
 
 Stop with `docker compose down`; data persists in a volume. To intentionally discard all synthetic data and generate fresh dates, run `docker compose down -v`, then start again. Set `PORT` before startup to choose another web port.
 
 ## Try the workflow
 
-1. Open **Front desk** as **Taylor Morgan** at **Austin, TX**. In **Needs attention**, **#102** said `NO`, **#162** asked which visit the reminder meant, and **#167** replied `Yes, but call me.` Open a case, claim it, and record an attempt or outcome.
-2. Spanish example: **Patient → Austin → Demo Patient #103 → Email**. A standalone `SÍ` can confirm; `Sí, pero llámame` needs staff review. Open **Patient**, pick **Austin**, then **Demo Patient #161 → Text messages**. Send `YES` to confirm. Try `Yes, but call me.` in **#102 → Email** to create review work. This is a tester's inbox selector, not production patient authentication. It replies to messages already sent by the fake adapter.
-3. Open **Apex leadership** to compare the previous month's outcomes. Phoenix supplies historical data without messaging or a front-desk login. Its reply rate has no denominator. Leadership shows completed, rescheduled, canceled, and unknown results using the documented status assumptions.
-4. **Reset demo** restores example conversations and follow-ups without changing source records or the date. No password, token, or typed confirmation is required. Other workspaces retain the brief's sign-in stub.
+1. Open **Front desk** and choose a configured clinic and staff member. Use **Appointments** to review the imported PMS schedule.
+2. Wait for the worker's first reminder batch during the clinic's send window. Open **Patient**, select that clinic and a patient with a reminder, then reply `YES` to confirm or `Please call me` to request staff review. The patient workspace uses a local inbox selector.
+3. Return to **Front desk**, open the reply in **Needs attention**, claim the case, and record the outcome. Messages, replies, and staff activity accumulate as the workflow runs.
+4. Open **Apex leadership** to compare recorded appointment outcomes. Reporting-only clinics can have historical appointments without sending reminders.
 
-The demo assumes messaging permission is granted until revoked. Import creates SMS/email grants for new patient/clinic pairs at messaging-enabled clinics, without changing existing grants or opt-outs. These grants belong to the app database; the supplied PMS schema contains no consent fields. Guardian authorization is separate and is never granted automatically by import. Production permission provenance is not implemented. One seeded SMS conversation includes a STOP reply through the normal reply handler. Its history remains visible and its opt-out prevents further SMS to that number; STOP does not disable email.
+The assessment assumes messaging permission is granted until revoked. Import creates SMS/email grants for new patient/clinic pairs at messaging-enabled clinics and preserves revocations and opt-outs. The supplied PMS schema has no consent fields. Guardian authorization is separate and import never grants it automatically.
 
 Setup creates five appointments per open day, Monday–Saturday, with the previous month for comparison and upcoming visits through at least the next ten days. All patients are named Demo Patient with compact database IDs. Dates are set once. Past statuses are seeded directly. Future visits stay scheduled until the source changes; elapsed time alone does not establish attendance.
 
@@ -47,7 +49,7 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 
 The launcher starts the Docker stack, including Sidekiq and Redis. Set `PORT` to choose a different web port.
 
-For Linux or WSL development outside Docker, install Ruby 3.4, Node.js, PostgreSQL 17, and Redis 7+. From `appointment_app/`, run `bundle install`, `npm ci`, `npm run build`, and `bundle exec ruby bin/setup.rb` with `APP_ADMIN_URL`, `PMS_ADMIN_URL`, `DENTAL_DATABASE_URL`, and `PMS_READER_URL` configured. Then start Rails and the worker in separate terminals:
+For Linux or WSL development outside Docker, install Ruby 3.4, Node.js, PostgreSQL 17, and Redis 7+. From `appointment_app/`, run `bundle install`, `npm ci`, `npm run build`, and `bundle exec ruby bin/setup.rb` with `APP_ADMIN_URL`, `PMS_ADMIN_URL`, `DENTAL_DATABASE_URL`, and `PMS_READER_URL` configured. Set `CLINIC_SETUP_FILE` to the absolute path of your clinic configuration. Then start Rails and the worker in separate terminals:
 
 ```sh
 bundle exec puma -t 1:5 -b tcp://127.0.0.1:8174
@@ -76,7 +78,7 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-Eight browser tests run at 1366×768 and 1920×1080 and check patient selection, Spanish history, free-text entry, calendar navigation, leadership reporting, resolved activity history, empty-response errors, clearing a draft when changing patients, and excluding later declines from the Confirmed filter. They do not submit replies or reset data. Backend tests cover the resulting reply transitions. Use a freshly seeded demo so patient #103 has the current Spanish fixture.
+Eight browser tests run at 1366×768 and 1920×1080 and check patient selection, Spanish history, free-text entry, calendar navigation, leadership reporting, resolved activity history, empty-response errors, clearing a draft when changing patients, and excluding later declines from the Confirmed filter. The browser tests supply message and activity history through test responses. Backend tests cover actual workflow transitions using isolated databases.
 
 ### Isolated scale check
 
@@ -109,10 +111,10 @@ This creates/replaces only `apex_scale_test` and `apex_scale_source_test`. It se
 | `test/reply_test.rb` | Bounded reply fixtures: recipient matching, ambiguity, and review transitions. |
 | `test/contact_policy_test.rb` | Phone/email normalization and adult-recipient selection without a demo reset. |
 | `db/migrate/`, `db/schema.rb` | Versioned app database changes and the generated Rails schema. |
-| `db/seeds.rb`, `app/services/demo_seed.rb` | Load readable Ruby demo records after importing the source. |
+| `db/seeds.rb`, `appointment_app/config/clinic-setup.example.json` | Import the source and provision configured clinic settings and staff. |
 | `db/replica/migrate/`, `db/replica/seeds.rb` | Reproduce the supplied source tables and create fake source records during setup only. |
 
-The app uses Active Record models, plain Ruby services and serializers, esbuild, and one shared `usePage` hook. Internal workflows use model records; serializers define screen responses. Start with `ReminderSchedule` for timing, `ContactPolicy` for recipients, and `ReceiveReply` for reply handling. Rails migrations define the tables, and Ruby seeds build the examples. SQL remains for PostgreSQL database/account permissions, the bulk replica import, locks, the database clock, and the isolated scale fixture. Ordinary screens and workflow record operations use models. Full snapshot imports retain reporting history and guarantor-only patients. Measure the live dataset before designing bounded reads with explicit checks for missing tracked IDs.
+The app uses Active Record models, plain Ruby services and serializers, esbuild, and one shared `usePage` hook. Internal workflows use model records; serializers define screen responses. Start with `ReminderSchedule` for timing, `ContactPolicy` for recipients, and `ReceiveReply` for reply handling. Rails migrations define the tables, and the replica seed creates synthetic PMS records. SQL remains for PostgreSQL database/account permissions, the bulk replica import, locks, the database clock, and the isolated scale fixture. Ordinary screens and workflow record operations use models. Full snapshot imports retain reporting history and guarantor-only patients. Measure the live dataset before designing bounded reads with explicit checks for missing tracked IDs.
 
 For case and calendar reply status, follow `Visit#latest_patient_reply` → `AppointmentSerializer` → `confirmationLabel` in `app/frontend/format.js`. A recorded confirmation remains historical fact; an open reply review takes precedence in the displayed label. `declined_reply` identifies a whole-message NO, separately from no response.
 
@@ -129,7 +131,7 @@ The package contains application source, setup scripts, dependency lockfiles, te
 - [Project context](PROJECT_CONTEXT.md) helps reviewers find code and decisions.
 - [Test performance audit](TEST_PERFORMANCE_AUDIT.md) records the test timings and run conditions.
 
-Controller responsibilities: `ApplicationController` shares request transactions and error handling; `DeskController` handles front-desk work; `PatientsController` handles inboxes and replies; `OperationsController` handles leadership reports; `WorkspacesController` serves the React shell and workspace selection; `DemoController` handles synthetic reset controls. Existing URLs and workspace access checks are preserved.
+Controller responsibilities: `ApplicationController` shares request transactions and error handling; `DeskController` handles front-desk work; `PatientsController` handles inboxes and replies; `OperationsController` handles leadership reports; `WorkspacesController` serves the React shell and workspace selection.
 
 ## Database changes and demo data
 
@@ -144,6 +146,6 @@ bundle exec ruby bin/rails db:migrate:status
 bundle exec ruby bin/rails db:seed
 ```
 
-`db:seed` leaves an already-seeded demo alone. Use **Reset demo** to rebuild example conversations and follow-ups from the current source without changing the source database. The source fixture's writable Rails models are loaded only by setup and tests; runtime still reads it through the SELECT-only login.
+`db:seed` refreshes the PMS snapshot and creates missing clinic settings and staff from configuration. Existing workflow history stays in place. The source fixture's writable Rails models are loaded only by setup and tests. Runtime reads the replica through the SELECT-only login.
 
 This version starts a new migration history. It does not upgrade the earlier SQL-based demo layout. To replace an older Docker demo, use `docker compose down -v`, then start again. This discards the disposable demo data. Normal restarts after this one-time rebuild retain data and run only pending migrations.

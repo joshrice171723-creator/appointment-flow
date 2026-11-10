@@ -81,9 +81,6 @@ export function Frame({
             {area === 'ops' && (
               <span className="workspace-name">{eyebrow}</span>
             )}
-            {area === 'demo' && (
-              <span className="workspace-name">Demo controls</span>
-            )}
             <a href="/">Workspaces ↗</a>
           </nav>
         </header>

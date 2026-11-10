@@ -100,7 +100,6 @@ export default function Patient() {
           <a className="back" href="/">
             ← Workspaces
           </a>
-          <p className="eyebrow">Synthetic demo</p>
           <h1>Patient inbox</h1>
         </div>
       }

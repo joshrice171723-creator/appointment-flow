@@ -1,7 +1,20 @@
 require "digest"
 
-# Example history for the examiner, separate from the automatic reminder runner.
-class DemoSeed
+class DemoState < ApplicationRecord
+  self.table_name = "desk.demo"
+end
+
+# Consume the test failure flag across controller and worker transactions.
+module TestDeliveryFailure
+  def deliver(...)
+    failed = DemoState.where(id: 1, fail_next: true).update_all(fail_next: false).positive?
+    failed ? ["failed", nil] : super
+  end
+end
+ReminderFlow::FakeSender.prepend(TestDeliveryFailure)
+
+# Prepared records for tests that exercise workflows with existing history.
+class WorkflowFixture
   def self.load(db, now: Time.current)
     new(db, now).load
   end

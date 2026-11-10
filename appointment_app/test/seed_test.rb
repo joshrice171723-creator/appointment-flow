@@ -4,6 +4,30 @@ class SeedTest < Minitest::Test
   def setup
     restore_demo_fixture
   end
+  def test_app_setup_imports_source_and_configuration_without_creating_history
+    previous_file = ENV["CLINIC_SETUP_FILE"]
+    ENV["CLINIC_SETUP_FILE"] = Rails.root.join("config/clinic-setup.example.json").expand_path.to_s
+
+    Database.open do |db|
+      db.transaction do
+        WorkflowFixture.clear
+        2.times { load Rails.root.join("db/seeds.rb") }
+
+        assert Appointment.exists?
+        assert_equal ["Sam Rivera", "Taylor Morgan"], StaffMember.order(:name).pluck(:name)
+        assert_equal "+15125550100", ClinicSetting.sole.sender
+        assert_equal 2, ReportingClinicZone.count
+        [Visit, Message, MessageItem, ActivityEvent, FollowUpCase, FollowUpIssue, OptOut].each do |model|
+          assert_equal 0, model.count, model.name
+        end
+
+        raise ActiveRecord::Rollback
+      end
+    end
+  ensure
+    ENV["CLINIC_SETUP_FILE"] = previous_file
+  end
+
   def test_seeded_opt_out_has_a_stop_reply_and_keeps_email_available
     Database.open do |db|
       db.transaction do

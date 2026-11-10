@@ -29,7 +29,7 @@ module Database
     PG.connect(url, &block)
   end
 
-  # Imports/reset take the exclusive snapshot lock; clinic work shares it, then locks its clinic.
+  # Imports and setup take the exclusive snapshot lock; clinic work shares it, then locks its clinic.
   # Call inside the same transaction as the clinic's writes.
   def self.lock_clinic(clinic_id)
     connection = ApplicationRecord.connection

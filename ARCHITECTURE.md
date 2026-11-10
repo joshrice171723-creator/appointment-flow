@@ -63,9 +63,9 @@ Each closed issue links to its resolution event. The board reads the recorded ac
 
 ## Access and limits
 
-The local sign-in stub scopes staff by clinic on the server. Leadership receives aggregate data. The patient simulator loads the chosen clinic and patient's conversation. Reset opens directly from Workspaces without a credential. It restores synthetic app examples only. Setup generates relative dates once; runtime uses real time. Tests freeze time with separate source and app databases.
+The local sign-in stub scopes staff by clinic on the server. Leadership receives aggregate data. The patient simulator loads the chosen clinic and patient's conversation. Setup generates relative dates once; runtime uses real time. Tests freeze time with separate source and app databases.
 
-Before production, replace the stub with Apex's identity provider and enforce clinic membership for every staff request, give leadership an explicit aggregate-reporting role, and remove the patient simulator and reset route. The granted-until-revoked policy is an assessment assumption; production needs a verified source of permission evidence. Real-provider secrets, inbound request authentication, and durable delivery reconciliation are not implemented. [DECISIONS.md](DECISIONS.md) records choices and open questions.
+Before production, replace the stub with Apex's identity provider and enforce clinic membership for every staff request, give leadership an explicit aggregate-reporting role, and remove the patient simulator. The granted-until-revoked policy is an assessment assumption; production needs a verified source of permission evidence. Real-provider secrets, inbound request authentication, and durable delivery reconciliation are not implemented. [DECISIONS.md](DECISIONS.md) records choices and open questions.
 
 ## Local packaging
 
@@ -118,7 +118,7 @@ The report reads appointments in batches and counts the supplied statuses in Rub
 
 Rails migrations own table definitions and version history. Ruby seeds build the synthetic records and walkthrough history. SQL remains at PostgreSQL-specific boundaries: database/account permissions, the separate SELECT-only reader, bulk cache import, concurrency locks, database-clock freshness, and the isolated scale fixture. Controllers, screen queries, reply matching, and follow-up operations use model records.
 
-Controller responsibilities: `ApplicationController` shares request transactions and error handling; `DeskController` handles front-desk work; `PatientsController` handles inboxes and replies; `OperationsController` handles leadership reports; `WorkspacesController` serves the React shell and workspace selection; `DemoController` handles synthetic reset controls. Existing URLs and workspace access checks are preserved.
+Controller responsibilities: `ApplicationController` shares request transactions and error handling; `DeskController` handles front-desk work; `PatientsController` handles inboxes and replies; `OperationsController` handles leadership reports; `WorkspacesController` serves the React shell and workspace selection.
 
 
-Database setup: `bin/setup.rb` provisions accounts, calls `bin/setup_replica.rb` for the separate source migrations and `db/replica/seeds.rb`, runs `db/migrate/`, and loads `db/seeds.rb`. `DemoSeed` creates app examples using Active Record. Demo reset clears app records in foreign-key order, imports the current source again, and reloads those examples; it does not recreate tables. There is no compatibility path for older SQL-based demos.
+Database setup: `bin/setup.rb` provisions accounts, calls `bin/setup_replica.rb` for the separate source migrations and `db/replica/seeds.rb`, runs `db/migrate/`, and loads `db/seeds.rb`. App setup imports the PMS snapshot and provisions clinic settings and staff from configuration. The workflow creates its own history. Tests load their own fixtures.
