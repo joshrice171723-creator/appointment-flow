@@ -1,4 +1,6 @@
-require_relative "test_helper"
+ENV["RAILS_ENV"] = "test"
+require_relative "unit_test_helper"
+require_relative "../config/environment"
 require "stringio"
 
 class RunnerLoggingTest < Minitest::Test

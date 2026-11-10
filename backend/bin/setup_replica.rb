@@ -16,9 +16,12 @@ paths = [Rails.root.join("db/replica/migrate").to_s]
 ActiveRecord::Tasks::DatabaseTasks.with_temporary_connection(ReplicaSeed::Record.connection_db_config) do
   ActiveRecord::MigrationContext.new(paths).migrate
 end
-unless ReplicaSeed::Clinic.exists?
+if ReplicaSeed::Clinic.exists?
+  ReplicaSeed.normalize_legacy_patient_names
+else
   ReplicaSeed.load(now: ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current)
 end
+
 if ENV["ASSESSMENT_REMINDERS_START"].present?
   launch = Date.iso8601(ENV.fetch("ASSESSMENT_REMINDERS_START"))
   ReplicaSeed.backfill_history(first_day: launch.prev_month.beginning_of_month)

@@ -18,7 +18,7 @@ class AuditTest < Minitest::Test
 
   def test_calendar_decline_requires_a_whole_message_and_keeps_other_replies
     enter("desk", clinic: 1, staff: 11)
-    ["NO", " no! ", "No problem, I'll be there", "Yes, but call me."].each do |text|
+    ["NO", " no! ", "No, I can't make it", "No problem, I'll be there", "Yes, but call me."].each do |text|
       Database.open do |db|
         db.exec_params(<<~SQL, [text])
           UPDATE desk.events SET body=$1 WHERE kind='reply'
@@ -29,7 +29,7 @@ class AuditTest < Minitest::Test
       assert_equal 200, last_response.status
       visit = JSON.parse(last_response.body).fetch("visits").find { |row| row["appointment_id"] == 102 }
       assert_equal text, visit.fetch("patient_reply").fetch("body")
-      assert_equal ["NO", " no! "].include?(text), !visit["declined_reply"].nil?
+      assert_equal ["NO", " no! ", "No, I can't make it"].include?(text), !visit["declined_reply"].nil?
       assert visit.fetch("reply")
       assert_nil visit.fetch("confirmed_at")
     end
@@ -85,7 +85,7 @@ class AuditTest < Minitest::Test
       row = JSON.parse(last_response.body).fetch("visits").find { |visit| visit.fetch("appointment_id") == 123 }
       assert row, "The imported appointment must remain on its source calendar date."
       assert_equal source.fetch("start_at"), row.fetch("start_at").first(19)
-      assert_equal "Demo Patient ##{source.fetch('patient_id')}", row.fetch("name")
+      assert_equal "Demo Patient #{source.fetch('patient_id')}", row.fetch("name")
       assert_equal "Updated provider", row.fetch("provider_name")
       assert_nil row.fetch("confirmed_at")
       assert_nil row.fetch("reply")

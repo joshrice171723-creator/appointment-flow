@@ -19,6 +19,7 @@ Rails.application.routes.draw do
   post "/api/work/:id",     to: "desk#work"
   get  "/api/patient-details/:id", to: "desk#patient_details"
   post "/api/patient-details/:id", to: "desk#verify_patient_detail"
+  get  "/api/patient-details/:id/history", to: "desk#patient_history"
 
   # API: patient inbox and replies
   get  "/api/patient",                 to: "patients#patient_inbox"

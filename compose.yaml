@@ -43,7 +43,7 @@ services:
       setup:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "ruby", "-rsocket", "-e", "TCPSocket.new('127.0.0.1',8174).close"]
+      test: ["CMD", "ruby", "-rnet/http", "-e", "Net::HTTP.start('127.0.0.1', 8174, open_timeout: 2, read_timeout: 3) { |http| exit(http.get('/api/workspaces').is_a?(Net::HTTPSuccess)) }"]
       interval: 30s
       timeout: 5s
       retries: 5

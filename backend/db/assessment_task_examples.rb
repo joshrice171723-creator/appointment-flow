@@ -157,11 +157,16 @@ class AssessmentTaskExamples
       staff = StaffMember.where(clinic_id: setting.clinic_id).order(:id).first
       next unless staff
 
-      self.class.examples(setting.clinic_id).each do |example|
-        appointments = Appointment.for_clinic(setting.clinic_id).where(patient_id: example.id).chronological.to_a
-        next if appointments.empty? || Visit.for_clinic(setting.clinic_id).exists?(patient_id: example.id)
+      examples = self.class.examples(setting.clinic_id)
+      example_ids = examples.map(&:id)
+      tracked_ids = Visit.for_clinic(setting.clinic_id).where(patient_id: example_ids).distinct.pluck(:patient_id).to_set
+      appointments = Appointment.for_clinic(setting.clinic_id).where(patient_id: example_ids)
+        .chronological.group_by(&:patient_id)
 
-        replay_example(example, appointments, setting, staff)
+      examples.each do |example|
+        next if tracked_ids.include?(example.id) || !appointments.key?(example.id)
+
+        replay_example(example, appointments.fetch(example.id), setting, staff)
       end
     end
   end
@@ -277,7 +282,7 @@ class AssessmentTaskExamples
     actions << { outcome: outcome, issue_id: issue.id, note: note }
     actions.each do |action|
       result = RecordFollowUp.new(version: follow_up.reload.version, **action)
-        .record(follow_up: follow_up, staff: staff, now: at)
+        .record_prepared(follow_up: follow_up, staff: staff, now: at)
       raise ReminderFlow::Conflict, result.fetch(:error) if result.key?(:error)
     end
   end

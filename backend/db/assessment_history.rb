@@ -39,9 +39,14 @@ class AssessmentHistory
     appointments.each { |appointment| appointment.status = "scheduled" }
 
     (@launch...end_day).each do |day|
+      last_due_day = day + ReminderSchedule::INITIAL_DAYS_BEFORE
+      upcoming_ids = (day..last_due_day).flat_map do |due_day|
+        appointments_by_day.fetch(due_day, []).map(&:id)
+      end
+      next if upcoming_ids.empty?
+
       at = zone.local(day.year, day.month, day.day, ReminderSchedule::REMINDER_HOUR)
       flow = ReminderFlow.new(now: at)
-      last_due_day = day + ReminderSchedule::INITIAL_DAYS_BEFORE
       new_days = day == @launch ? (@launch..last_due_day) : [last_due_day]
       reconciliation = ReconcileAppointments.new(now: at)
       new_days.each do |due_day|
@@ -50,9 +55,6 @@ class AssessmentHistory
         end
       end
 
-      upcoming_ids = (day..last_due_day).flat_map do |due_day|
-        appointments_by_day.fetch(due_day, []).map(&:id)
-      end
       visits = Visit.current.for_clinic(clinic_id).where(appointment_id: upcoming_ids).chronological.with_context.to_a
       flow.reminder_sender.call(visits: visits, clinic_id: clinic_id, send_reminders: true)
       reply_to_reminders(visits, final_statuses, at)
@@ -117,7 +119,7 @@ class AssessmentHistory
 
   def record_action(follow_up, staff, at, outcome, issue_id: nil, note: nil)
     action = RecordFollowUp.new(outcome: outcome, version: follow_up.reload.version, issue_id: issue_id, note: note)
-    result = action.record(follow_up: follow_up, staff: staff, now: at)
+    result = action.record_prepared(follow_up: follow_up, staff: staff, now: at)
     raise ReminderFlow::Conflict, result.fetch(:error) if result.key?(:error)
   end
 end

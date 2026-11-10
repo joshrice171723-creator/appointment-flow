@@ -54,7 +54,7 @@ export default function Launch() {
                 </option>
               ))}
             </select>
-            <button className="primary wide" disabled={page.busy || !staffId}>
+            <button className="primary wide" disabled={!page.canSubmit || !staffId}>
               Open front desk <span aria-hidden="true">→</span>
             </button>
           </form>
@@ -70,7 +70,7 @@ export default function Launch() {
           </div>
           <button
             className="primary wide"
-            disabled={page.busy}
+            disabled={!page.canSubmit}
             onClick={() => page.submit('/enter', { workspace: 'apex' })}
           >
             Open Apex leadership <span aria-hidden="true">→</span>
@@ -83,7 +83,7 @@ export default function Launch() {
           </p>
           <button
             className="primary wide"
-            disabled={page.busy}
+            disabled={!page.canSubmit}
             onClick={() => page.submit('/enter', { workspace: 'patient' })}
           >
             Open patient workspace <span aria-hidden="true">→</span>

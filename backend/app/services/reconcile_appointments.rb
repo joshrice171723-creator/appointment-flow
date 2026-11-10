@@ -13,6 +13,17 @@ class ReconcileAppointments
     nil
   end
 
+  def for_case(follow_up)
+    clinic_id = follow_up.clinic_id
+    @follow_ups.resolve_finished_follow_ups(clinic_id, case_id: follow_up.id)
+    clinic_visits = Visit.for_clinic(clinic_id)
+    affected_visits = clinic_visits.where(id: follow_up.issues.select(:visit_id))
+      .or(clinic_visits.current.for_patient(follow_up.patient_id))
+    Appointment.needing_reconciliation(clinic_id, now: @now, appointment_ids: affected_visits.select(:appointment_id))
+      .each { |appointment| reconcile_appointment(appointment, clinic_id: clinic_id) }
+    nil
+  end
+
   # The caller holds the clinic lock or the exclusive snapshot lock.
   def reconcile_appointment(appointment, clinic_id:)
     Database.lock_appointment(appointment.id)

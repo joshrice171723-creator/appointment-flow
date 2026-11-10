@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_10_000002) do
   create_schema "desk"
   create_schema "pms"
 
@@ -82,8 +82,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
     t.text "body", null: false
     t.bigint "case_id"
     t.timestamptz "created_at", null: false
+    t.bigint "issue_id"
     t.text "kind", null: false
     t.bigint "message_id"
+    t.bigint "previous_resolution_event_id"
     t.text "request_key"
     t.bigint "visit_id"
     t.index ["case_id", "id"], name: "event_case"
@@ -96,6 +98,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
     t.text "code", null: false
     t.timestamptz "created_at", null: false
     t.text "reason", null: false
+    t.text "reason_code"
     t.bigint "resolution_event_id"
     t.timestamptz "resolved_at"
     t.bigint "visit_id", null: false
@@ -132,6 +135,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
   create_table "desk.opt_outs", primary_key: ["clinic_id", "destination"], force: :cascade do |t|
     t.bigint "clinic_id", null: false
     t.text "destination", null: false
+  end
+
+  create_table "desk.patient_detail_verifications", force: :cascade do |t|
+    t.timestamptz "aligned_at"
+    t.timestamptz "conflicted_at"
+    t.text "field", null: false
+    t.bigint "patient_id", null: false
+    t.text "pms_value"
+    t.timestamptz "retired_at"
+    t.bigint "staff_id", null: false
+    t.timestamptz "verified_at", null: false
+    t.text "verified_value", null: false
+    t.index ["patient_id", "field"], name: "active_patient_detail_verification", unique: true, where: "(retired_at IS NULL)"
   end
 
   create_table "desk.people", primary_key: ["patient_id", "clinic_id"], force: :cascade do |t|
@@ -183,6 +199,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_08_000001) do
   add_foreign_key "desk.message_items", "desk.visits"
   add_foreign_key "desk.messages", "pms.patients", column: "recipient_id"
   add_foreign_key "desk.opt_outs", "pms.clinics"
+  add_foreign_key "desk.patient_detail_verifications", "desk.staff"
+  add_foreign_key "desk.patient_detail_verifications", "pms.patients"
   add_foreign_key "desk.people", "pms.clinics"
   add_foreign_key "desk.people", "pms.patients"
   add_foreign_key "desk.people", "pms.patients", column: "authorized_guarantor_id"

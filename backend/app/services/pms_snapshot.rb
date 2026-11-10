@@ -13,10 +13,10 @@ class PmsSnapshot
     @read_snapshot = read_snapshot
   end
 
-  def refresh(observed_at: nil)
+  def refresh(observed_at: nil, &configure_clinics)
     ApplicationRecord.transaction do
       Database.lock_snapshot
-      import_snapshot(observed_at: observed_at || Time.current)
+      import_snapshot(observed_at: observed_at || Time.current, &configure_clinics)
     end
   end
 
@@ -37,6 +37,7 @@ class PmsSnapshot
     validate_snapshot!(snapshot)
     upsert_source_records(snapshot)
     reconcile_patient_details(snapshot.fetch("patients"), at: observed_at)
+    yield if block_given?
     grant_default_demo_permissions
     mark_missing_scheduled_appointments(snapshot.fetch("appointments"))
     record_sync_time

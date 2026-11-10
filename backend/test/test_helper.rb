@@ -1,12 +1,11 @@
 ENV["RAILS_ENV"] = "test"
 require_relative "../config/environment"
-require "minitest/autorun"
+require_relative "unit_test_helper"
 require "rack/test"
 require "pg"
 require "active_support/testing/time_helpers"
 require_relative "workflow_fixture"
 
-TEST_NOW = Time.iso8601("2026-11-05T10:00:00-06:00")
 app_database = URI(ENV.fetch("DENTAL_DATABASE_URL"))
 abort "Use a disposable app database ending in _test." unless app_database.path.end_with?("_test")
 
@@ -45,11 +44,12 @@ class Minitest::Test
 
   # Capture the real setup once, before randomized tests can change it.
   models = [Clinic, Patient, Appointment, ClinicSetting, ReportingClinicZone,
-            StaffMember, ContactPermission, DemoState, SourceSync, Visit,
+            StaffMember, ContactPermission, PatientDetailVerification, DemoState, SourceSync, Visit,
             FollowUpCase, Message, MessageItem, ActivityEvent, FollowUpIssue, OptOut]
   class_attribute :demo_fixture_rows, default: models.to_h { |model| [model, model.all.map(&:attributes)] }
   class_attribute :demo_fixture_dirty, default: false
   class_attribute :committed_demo_tests, default: []
+  class_attribute :unpinned_rollback_tests, default: []
 
   def restore_demo_fixture
     committed = self.class.committed_demo_tests.include?(name)
@@ -68,7 +68,7 @@ class Minitest::Test
     if committed
       # Workers and transaction-ownership checks must see actual commits.
       Minitest::Test.demo_fixture_dirty = true
-    else
+    elsif !self.class.unpinned_rollback_tests.include?(name)
       # Use Rails' fixture transaction so Rack requests keep the same database connection.
       @demo_fixture_pool = ApplicationRecord.connection_pool
       @demo_fixture_pool.pin_connection!(true)

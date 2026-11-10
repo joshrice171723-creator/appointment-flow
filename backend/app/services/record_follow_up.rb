@@ -10,12 +10,9 @@ class RecordFollowUp
     @note = note
   end
 
-  def requires_source_refresh?
-    FINAL_OUTCOMES.include?(@outcome)
-  end
-
-  # A required source refresh commits before this transaction begins.
-  def reconcile_and_record(follow_up:, staff_id:)
+  def call(follow_up:, staff_id:)
+    validate_input!
+    refresh_source! if FINAL_OUTCOMES.include?(@outcome)
     clinic_id = follow_up.clinic_id
     ApplicationRecord.uncached do
       ApplicationRecord.transaction do
@@ -27,15 +24,16 @@ class RecordFollowUp
         end
 
         now = Time.current
-        ReconcileAppointments.new(now: now).for_clinic(clinic_id)
+        ReconcileAppointments.new(now: now).for_case(current_case)
         # A returned conflict commits reconciliation. An exception rolls it back.
-        record(follow_up: current_case, staff: staff, now: now)
+        record_prepared(follow_up: current_case, staff: staff, now: now)
       end
     end
   end
 
   # Assessment replay supplies its own appointment state and observation time.
-  def record(follow_up:, staff:, now:)
+  def record_prepared(follow_up:, staff:, now:)
+    validate_input!
     follow_up.with_lock do
       if follow_up.changed_for_staff?(staff, version: @version.to_i)
         next { error: "This case changed. Refresh it before acting." }
@@ -60,6 +58,21 @@ class RecordFollowUp
 
   private
 
+  def validate_input!
+    return if @outcome == "claim"
+
+    unless ISSUE_OUTCOMES.include?(@outcome) && NOTE_LENGTH.cover?(@note.to_s.strip.length)
+      raise ReminderFlow::Conflict, "Choose an action and record what happened."
+    end
+    raise ReminderFlow::Conflict, "Choose an open issue." unless @issue_id.to_i.positive?
+  end
+
+  def refresh_source!
+    PmsSnapshot.new.refresh
+  rescue ReminderFlow::Conflict
+    raise ReminderFlow::Conflict, "Appointment data could not be refreshed. You can still claim work or record a contact attempt."
+  end
+
   def record_claim(follow_up, staff, now:)
     ActivityEvent.record(
       actor: staff.name, kind: "claim", body: "Claimed responsibility for this follow-up.",
@@ -73,10 +86,6 @@ class RecordFollowUp
       raise ReminderFlow::Conflict, "Open the appropriate workspace first."
     end
     note = @note.to_s.strip
-    unless ISSUE_OUTCOMES.include?(@outcome) && NOTE_LENGTH.cover?(note.length)
-      raise ReminderFlow::Conflict, "Choose an action and record what happened."
-    end
-
     issue = follow_up.issues.open.find_by(id: @issue_id.to_i)
     raise ReminderFlow::Conflict, "Choose an open issue." unless issue
 
@@ -92,7 +101,10 @@ class RecordFollowUp
       actor: staff.name, kind: @outcome, body: note,
       at: now, case_id: follow_up.id, visit_id: visit.id
     )
-    issue.update!(resolved_at: now, resolution_event_id: event_id) if @outcome == "confirmed"
+    if @outcome == "confirmed" &&
+       !(issue.code == "contact" && workflow.preserve_contact_hold_on_confirmation?(visit))
+      issue.update!(resolved_at: now, resolution_event_id: event_id)
+    end
     follow_up.mark_in_progress!(staff: staff, at: now)
 
     if %w[rescheduled canceled].include?(@outcome)

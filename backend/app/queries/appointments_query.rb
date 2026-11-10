@@ -7,13 +7,21 @@ class AppointmentsQuery
   end
 
   def call
-    clinic_visits = Visit.current.for_clinic(@clinic_id)
-    visits = clinic_visits.chronological.with_messaging_context.to_a
-    @issues = FollowUpIssue.open.for_clinic(@clinic_id).order(:id).group_by(&:visit_id)
-    @pending_changes = clinic_visits.with_pending_pms_change.pluck(:id).to_set
-    return calendar_visits(visits) if @date
+    visits = Visit.current.for_clinic(@clinic_id)
+    if @date
+      week = @date.beginning_of_week
+      appointments = Appointment.for_clinic(@clinic_id).within_window(week, week + 7)
+      visits = visits.where(appointment_id: appointments.select(:id))
+    end
 
-    visits.filter_map do |visit|
+    current_visits = visits.chronological.with_messaging_context.to_a
+    visit_ids = current_visits.map(&:id)
+    @issues = FollowUpIssue.open.where(visit_id: visit_ids).order(:id).group_by(&:visit_id)
+    @pending_changes = visits.where(id: visit_ids).with_pending_pms_change.pluck(:id).to_set
+    @opt_outs = OptOut.where(clinic_id: @clinic_id).pluck(:destination).to_set
+    return calendar_visits(appointments, current_visits) if appointments
+
+    current_visits.filter_map do |visit|
       next if past?(visit)
 
       AppointmentSerializer.new(visit: visit, hold: hold_reason(visit), issues: visible_issues(visit)).as_json
@@ -26,7 +34,7 @@ class AppointmentsQuery
     return "Awaiting PMS update. Reminders paused for this time." if @pending_changes.include?(visit.id)
     return if past?(visit)
 
-    @contact_policy.hold(visit) || ("No automated contact permission." unless visit.sms_permitted? || visit.email_permitted?)
+    @contact_policy.decision(visit, opt_outs: @opt_outs).reason
   end
 
   def past?(visit)
@@ -38,13 +46,9 @@ class AppointmentsQuery
     @issues.fetch(visit.id, []) if visit.patient
   end
 
-  def calendar_visits(current_visits)
-    week = @date.beginning_of_week
+  def calendar_visits(appointments, current_visits)
     active = current_visits.index_by(&:appointment_id)
-    appointments = Appointment.for_clinic(@clinic_id).within_window(week, week + 7)
-      .chronological.includes(:patient, visits: [:events, :appointment, :patient])
-
-    appointments.map do |appointment|
+    appointments.chronological.includes(:patient, visits: [:events, :appointment, :patient]).map do |appointment|
       matching = appointment.visits.select do |visit|
         visit.matches_appointment?(appointment) && (appointment.status != "scheduled" || visit.current)
       end

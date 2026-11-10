@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { path, MAX_FOLLOW_UP_NOTE_LENGTH } from './constants';
+import React, { useEffect, useRef, useState } from 'react';
+import { path } from './constants';
 import { formatInstant } from './format';
 
 const issuePills = {
@@ -44,6 +44,14 @@ export function Frame({
   children,
 }) {
   const sync = page.data?.sync_status;
+  const { status, message } = page.submission;
+  const rejected = status === 'rejected';
+  const uncertain = status === 'uncertain';
+  const actionAlert = useRef(null);
+  const focusActionAlert = rejected || uncertain || page.saveRefreshFailed;
+  useEffect(() => {
+    if (focusActionAlert) actionAlert.current?.focus();
+  }, [focusActionAlert]);
   return (
     <div className={area}>
       <a className="skip" href="#main">
@@ -86,14 +94,36 @@ export function Frame({
         </header>
       )}
       <main id="main" tabIndex={-1}>
-        {page.error && (
-          <div className="flash error" role="alert">
-            {page.error}
+        {page.readError && (
+          <div
+            className="flash error"
+            role="alert"
+            ref={page.saveRefreshFailed ? actionAlert : undefined}
+            tabIndex={page.saveRefreshFailed ? -1 : undefined}
+          >
+            {status === 'accepted'
+              ? 'Action saved, but the updated details could not be loaded.'
+              : page.readError}
           </div>
         )}
-        {page.notice && (
+        {(rejected || uncertain) && (
+          <div className="flash error" id="action-feedback" role="alert" ref={actionAlert} tabIndex={-1}>
+            {rejected ? 'Action rejected. ' : ''}{message}
+          </div>
+        )}
+        {status === 'reviewed' && (
+          <div className="flash" id="action-feedback" role="status">
+            Details reloaded. Check whether the action appears before submitting again.
+          </div>
+        )}
+        {(page.readError || rejected || uncertain) && (
+          <button type="button" className="reload-details" onClick={page.reviewLatest} disabled={page.loading || page.busy}>
+            Reload details
+          </button>
+        )}
+        {status === 'accepted' && !page.readError && (
           <div className="flash success" role="status">
-            {page.notice}
+            {message}
           </div>
         )}
         {introduction || (
@@ -135,7 +165,7 @@ export function Frame({
             </span>
           </div>
         )}
-        {page.data ? children : !page.error && <p role="status">Loading…</p>}
+        {page.lastLoadedData ? children : page.loading && <p role="status">Loading…</p>}
       </main>
     </div>
   );
@@ -157,63 +187,5 @@ export function ResolutionSummary({ resolution, timezone }) {
         </div>
       )}
     </div>
-  );
-}
-
-export function FollowUpForm({ issues, page, version }) {
-  const [outcome, setOutcome] = useState('');
-  const recordsScheduleChange = outcome === 'rescheduled' || outcome === 'canceled';
-
-  function saveFollowUp(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const fields = Object.fromEntries(new FormData(form));
-    page.submit(path, { ...fields, version }, () => {
-      form.reset();
-      setOutcome('');
-    });
-  }
-
-  return (
-    <form onSubmit={saveFollowUp}>
-      <label htmlFor="follow-up-result">Result</label>
-      <select
-        id="follow-up-result"
-        name="outcome"
-        required
-        value={outcome}
-        onChange={(event) => setOutcome(event.target.value)}
-      >
-        <option disabled value="">Choose a result</option>
-        <option value="attempted">Contact attempted (keep open)</option>
-        <option value="confirmed">Confirmed</option>
-        <option value="rescheduled">Rescheduled</option>
-        <option value="canceled">Canceled</option>
-      </select>
-      <label htmlFor="follow-up-issue">Follow-up item</label>
-      <select id="follow-up-issue" name="issue">
-        {issues.map((issue) => (
-          <option key={issue.id} value={issue.id}>
-            #{issue.appointment_id} · {issue.reason}
-          </option>
-        ))}
-      </select>
-      {recordsScheduleChange && (
-        <p className="hint">
-          This stops reminders for this appointment.
-        </p>
-      )}
-      <label htmlFor="follow-up-note">What happened?</label>
-      <textarea
-        id="follow-up-note"
-        name="note"
-        required
-        minLength={3}
-        maxLength={MAX_FOLLOW_UP_NOTE_LENGTH}
-      />
-      <button className="primary wide" disabled={page.busy}>
-        Save follow-up
-      </button>
-    </form>
   );
 }

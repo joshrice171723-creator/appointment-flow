@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ClinicComparison from './ClinicComparison';
 import { usePage } from '../../shared/usePage';
 import { Frame } from '../../shared/ui';
@@ -20,7 +20,7 @@ const contactHoldLabels = {
 };
 
 const followUpGroups = [
-  ['Contact records and recipients', [
+  ['PMS fields on file and reminder recipients', [
     ['missing_birthdate', 'Visits with no birthdate on file'],
     ['missing_phone', 'Visits with no phone number on file'],
     ['invalid_phone', 'Visits with an invalid phone number on file'],
@@ -33,9 +33,9 @@ const followUpGroups = [
     ['yes_call_with_follow_up', 'YES replies asking for a call that created front-desk work'],
   ]],
   ['Front-desk issues', [
-    ['total', 'Issues recorded'],
-    ['resolved', 'Issues resolved'],
-    ['open', 'Issues still open'],
+    ['total', 'Issue records'],
+    ['resolved', 'Currently resolved'],
+    ['open', 'Currently open'],
     ['contact', 'Contact or permission holds'],
     ['no_response', 'No reply before appointment'],
     ['delivery', 'Delivery failures'],
@@ -46,15 +46,21 @@ const followUpGroups = [
 ];
 
 export default function Operations() {
-  const page = usePage('/operations', { autoRefresh: true });
   const [selectedMonth, setSelectedMonth] = useState('');
-  const rows = page.data?.rows || [];
+  const page = usePage('/operations?month=' + (selectedMonth || 'current'), { autoRefresh: true });
+  const report = page.data || page.lastLoadedData;
+  const rows = report?.rows || [];
   const months = [...new Set(rows.map((row) => row.outcome_month))];
-  const month = months.includes(selectedMonth)
-    ? selectedMonth
-    : months.find((value) => value === page.data?.activity_month) || months[0] || '';
+  const activityMonth = report?.activity_month;
+  const month = selectedMonth || (months.includes(activityMonth) ? activityMonth : months[0] || '');
   const periods = [...months].reverse();
-  const clinics = page.data?.clinics || [];
+  const clinics = report?.clinics || [];
+  const detailReady = Boolean(page.data) && (selectedMonth || month === activityMonth);
+  const fallbackMonth = !selectedMonth && page.data && month !== activityMonth ? month : '';
+
+  useEffect(() => {
+    if (fallbackMonth) setSelectedMonth(fallbackMonth);
+  }, [fallbackMonth]);
   const monthRows = rows.filter((row) => row.outcome_month === month);
   const contactHolds = monthRows.flatMap((row) =>
     Object.entries(row.contact_holds || {}).map(([reason, counts]) => ({ clinic: row.clinic, reason, counts })),
@@ -65,7 +71,7 @@ export default function Operations() {
   return (
     <Frame
       title="Appointment outcomes"
-      eyebrow={page.data?.workspace}
+      eyebrow={report?.workspace}
       page={page}
       area="ops"
       headingAction={
@@ -80,7 +86,7 @@ export default function Operations() {
               {months.map((value) => (
                 <option key={value} value={value}>
                   {monthName(value)}
-                  {value === page.data?.activity_month ? ' so far' : ''}
+                  {value === activityMonth ? ' so far' : ''}
                 </option>
               ))}
             </select>
@@ -107,11 +113,12 @@ export default function Operations() {
           </div>
         ))}
       </div>
-      <ClinicComparison clinics={clinics} rows={rows} periods={periods} month={month} activityMonth={page.data?.activity_month} />
-      {contactHolds.length > 0 && (
+      <ClinicComparison clinics={clinics} rows={rows} periods={periods} month={month} activityMonth={activityMonth} />
+      {month && !detailReady && page.loading && <p role="status">Loading month details…</p>}
+      {detailReady && contactHolds.length > 0 && (
         <section className="panel">
           <h2>Contact holds · {monthName(month)}</h2>
-          <p>A recorded appointment outcome can close a hold for that visit. Patient details in the practice management system stay read-only.</p>
+          <p>Each hold appears in its current state. A verification conflict stays open until it clears or the appointment leaves outreach.</p>
           <div className="table-wrap" role="region" aria-label="Contact holds by reason" tabIndex={0}>
             <table>
               <thead>
@@ -138,9 +145,10 @@ export default function Operations() {
           </div>
         </section>
       )}
-      {month && (
+      {month && detailReady && (
         <section className="panel">
           <h2>Contact and follow-up · {monthName(month)}</h2>
+          <p>Issue counts use each record’s latest state and its appointment month. Reopening changes the state of the existing record.</p>
           <p>Counts use the appointment month and include upcoming visits. The contact record counts reflect what is on file now. A visit can have more than one issue.</p>
           <div className="table-wrap" role="region" aria-label="Contact and follow-up counts" tabIndex={0}>
             <table>

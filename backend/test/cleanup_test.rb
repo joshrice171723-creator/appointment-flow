@@ -1,10 +1,8 @@
 require_relative "test_helper"
 
 class CleanupTest < Minitest::Test
-  self.committed_demo_tests = %w[
-    test_invalid_snapshot_preserves_cached_records_and_freshness
-    test_repeating_migrations_and_seeds_does_not_duplicate_or_reset_demo_records
-  ]
+  self.unpinned_rollback_tests = %w[test_invalid_snapshot_preserves_cached_records_and_freshness]
+  self.committed_demo_tests = %w[test_repeating_migrations_and_seeds_does_not_duplicate_or_reset_demo_records]
 
   include Rack::Test::Methods
 
@@ -35,15 +33,15 @@ class CleanupTest < Minitest::Test
         staff = StaffMember.find(11)
         source_before = visit.patient.attributes
         RecordFollowUp.new(version: follow_up.version, outcome: "claim")
-          .record(follow_up: follow_up, staff: staff, now: flow.now)
+          .record_prepared(follow_up: follow_up, staff: staff, now: flow.now)
         RecordFollowUp.new(version: follow_up.reload.version, outcome: "attempted",
           issue_id: contact_issue.id, note: "Tried to reach the patient.")
-          .record(follow_up: follow_up, staff: staff, now: flow.now)
+          .record_prepared(follow_up: follow_up, staff: staff, now: flow.now)
         assert_nil contact_issue.reload.resolved_at
 
         RecordFollowUp.new(version: follow_up.reload.version, outcome: "confirmed",
           issue_id: contact_issue.id, note: "Confirmed in person.")
-          .record(follow_up: follow_up, staff: staff, now: flow.now)
+          .record_prepared(follow_up: follow_up, staff: staff, now: flow.now)
         flow.run(1)
         assert contact_issue.reload.resolved_at
         assert_equal "confirmed", contact_issue.resolution_event.kind

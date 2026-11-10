@@ -41,10 +41,10 @@ class ReplyTest < Minitest::Test
     }])
   end
 
-  def send_sms(flow, visit)
+  def send_sms(flow, visit, purpose: "initial")
     flow.reminder_sender.deliver(
       visit: visit, channel: "SMS", destination: flow.contact_policy.phone(visit.patient.wireless_phone),
-      purposes: ["initial"], recipient_id: visit.patient_id
+      purposes: [purpose], recipient_id: visit.patient_id
     )
     Message.where(clinic_id: CLINIC_ID).order(:id).last
   end
@@ -57,6 +57,39 @@ class ReplyTest < Minitest::Test
       assert visit.reload.confirmed_at
       assert_empty FollowUpIssue.open.where(visit_id: visit.id)
     end
+  end
+
+  def test_retry_after_a_lost_response_keeps_one_reply_and_case_transition
+    with_reply_fixture do |flow, visit, receipt|
+      replies = ReceiveReply.new(now: flow.now)
+      body = "No, I can't make it."
+      key = "lost-response"
+      expected = replies.reply_to_receipt(receipt: receipt, text: body, request_key: key)
+      issue = FollowUpIssue.open.where(visit_id: visit.id).sole
+      version = issue.follow_up_case.version
+
+      assert_equal "Reply sent to Needs attention.", expected
+      assert_equal expected, replies.reply_to_receipt(receipt: receipt, text: body, request_key: key)
+      assert_equal version, issue.follow_up_case.reload.version
+      assert_equal [body], ActivityEvent.where(message_id: receipt.id, actor: "Patient").pluck(:body)
+
+      assert_raises(ReminderFlow::Conflict) do
+        replies.reply_to_receipt(receipt: receipt, text: "YES", request_key: key)
+      end
+      another_receipt = send_sms(flow, visit, purpose: "courtesy")
+      assert_raises(ReminderFlow::Conflict) do
+        replies.reply_to_receipt(receipt: another_receipt, text: body, request_key: key)
+      end
+      assert_equal 1, ActivityEvent.where(request_key: key).count
+    end
+  end
+
+  def test_reply_classification_keeps_uncertain_text_for_review
+    assert_equal :decline, ReplyClassification.call("NO")
+    assert_equal :decline, ReplyClassification.call("No, I can't make it")
+    assert_equal :affirmative, ReplyClassification.call("YES")
+    assert_equal :call_request, ReplyClassification.call("YES, please call me")
+    assert_equal :review, ReplyClassification.call("No problem, I'll be there.")
   end
 
   def test_yes_with_a_request_creates_staff_review_without_confirming

@@ -125,7 +125,7 @@ class ReportingTest < Minitest::Test
     enter("desk", clinic: 1, staff: 11)
     get "/api/appointments?clinic=1&date=2026-11-06"
     visits = json.fetch("visits")
-    assert_equal "Demo Patient #102", visits.find { |visit| visit["appointment_id"] == 102 }.fetch("name")
+    assert_equal "Demo Patient 102", visits.find { |visit| visit["appointment_id"] == 102 }.fetch("name")
     refute visits.any? { |visit| visit["appointment_id"] == 105001 }
     get "/api/appointments?clinic=5&date=2026-11-06"
     assert_equal 409, last_response.status
@@ -134,7 +134,7 @@ class ReportingTest < Minitest::Test
     get "/api/appointments?clinic=5&date=2026-11-06"
     visits = json.fetch("visits")
     visit = visits.find { |item| item["appointment_id"] == 105001 }
-    assert_equal "Demo Patient #102", visit.fetch("name")
+    assert_equal "Demo Patient 102", visit.fetch("name")
     assert_equal "No automated contact permission.", visit.fetch("hold")
     assert_nil visit.fetch("follow_up")
     refute visits.any? { |visit| visit["appointment_id"] == 102 }
@@ -152,7 +152,7 @@ class ReportingTest < Minitest::Test
     get "/api/board?clinic=1"
     board = json
     assert board.fetch("sync_status").fetch("stale")
-    follow_up = board.fetch("cases").find { |entry| entry["name"] == "Demo Patient #102" }
+    follow_up = board.fetch("cases").find { |entry| entry["name"] == "Demo Patient 102" }
     path = "/api/work/#{follow_up.fetch('id')}"
     get path
     detail = json
@@ -311,5 +311,20 @@ class ReportingTest < Minitest::Test
   def json
     assert last_response.ok?, last_response.body
     JSON.parse(last_response.body)
+  end
+
+  def test_operations_month_only_loads_that_months_details
+    full = OperationsQuery.call(now: TEST_NOW)
+    month = full.fetch(:activity_month)
+    selected = OperationsQuery.call(now: TEST_NOW, month: month)
+    full_rows = full.fetch(:rows)
+    selected_rows = selected.fetch(:rows)
+    assert_equal full_rows.map { |row| row.except("follow_up", "contact_holds") },
+      selected_rows.map { |row| row.except("follow_up", "contact_holds") }
+    assert_equal full_rows.select { |row| row.fetch("outcome_month") == month },
+      selected_rows.select { |row| row.fetch("outcome_month") == month }
+    older_rows = selected_rows.reject { |row| row.fetch("outcome_month") == month }
+    assert older_rows.any?
+    assert older_rows.all? { |row| row.fetch("follow_up").values.all?(&:zero?) && row.fetch("contact_holds").empty? }
   end
 end

@@ -16,8 +16,10 @@ class FollowUpWorkflow
     end
   end
 
-  def resolve_finished_follow_ups(clinic_id)
-    open_visit_ids = FollowUpIssue.open.select(:visit_id)
+  def resolve_finished_follow_ups(clinic_id, case_id: nil)
+    open_issues = FollowUpIssue.open
+    open_issues = open_issues.where(case_id: case_id) if case_id
+    open_visit_ids = open_issues.select(:visit_id)
     visits = Visit.for_clinic(clinic_id).where(id: open_visit_ids).includes(:appointment, :clinic_setting)
 
     visits.each do |visit|
@@ -59,12 +61,17 @@ class FollowUpWorkflow
     finish_cases(visit.clinic_id)
   end
 
-  def issue(visit, code, reason, reopen: false)
+  def preserve_contact_hold_on_confirmation?(visit)
+    ContactPolicy.new(now).verification_conflict?(visit)
+  end
+
+  def issue(visit, code, reason, reopen: false, reason_code: nil)
     # Sending and staff actions use the same lock to avoid duplicate cases.
     Database.lock_clinic(visit.clinic_id)
     existing_issue = FollowUpIssue.find_by(visit_id: visit.id, code: code)
     if %w[contact no_response].include?(code) && existing_issue
-      reopen = existing_issue.resolved_at.present? || existing_issue.reason != reason
+      reopen = existing_issue.resolved_at.present? || existing_issue.reason != reason ||
+        existing_issue.reason_code != reason_code&.to_s
     end
     return existing_issue.case_id if existing_issue && !reopen
 
@@ -86,12 +93,28 @@ class FollowUpWorkflow
     end
 
     if existing_issue
-      existing_issue.update!(resolved_at: nil, resolution_event_id: nil, reason: reason)
+      previous_resolution = existing_issue.resolution_event_id
+      transition = if existing_issue.resolved_at
+        "issue_reopened"
+      elsif existing_issue.reason != reason || existing_issue.reason_code != reason_code&.to_s
+        "issue_reason_changed"
+      end
+      existing_issue.update!(resolved_at: nil, resolution_event_id: nil, reason: reason, reason_code: reason_code)
+      record_issue_transition(existing_issue, transition, previous_resolution: previous_resolution) if transition
     else
-      FollowUpIssue.create!(
-        case_id: follow_up.id, visit_id: visit.id, code: code, reason: reason, created_at: now
+      issue = FollowUpIssue.create!(
+        case_id: follow_up.id, visit_id: visit.id, code: code, reason: reason, reason_code: reason_code, created_at: now
       )
+      record_issue_transition(issue, "issue_opened")
     end
     follow_up.id
+  end
+
+  private
+
+  def record_issue_transition(issue, kind, previous_resolution: nil)
+    ActivityEvent.record(actor: "Appointment Flow", kind: kind, body: issue.reason, at: now,
+      case_id: issue.case_id, visit_id: issue.visit_id, issue_id: issue.id,
+      previous_resolution_event_id: previous_resolution)
   end
 end

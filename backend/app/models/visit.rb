@@ -72,8 +72,7 @@ class Visit < ApplicationRecord
     events.pms_change.exists?
   end
 
-  def current_reply_target?(now:)
-    source = Appointment.find_by(id: appointment_id)
+  def current_reply_target?(now:, source: Appointment.find_by(id: appointment_id))
     return false unless patient && source&.status == "scheduled"
     return false unless source.confirmation_revision == revision
 
@@ -104,8 +103,11 @@ class Visit < ApplicationRecord
       self.confirmed_by ||= actor
       self.agreed_at = at if agreement
       save!
-      FollowUpWorkflow.new(now: at).close_visit_follow_ups(
-        self, "The appointment was confirmed.", codes: %w[no_response delivery contact],
+      workflow = FollowUpWorkflow.new(now: at)
+      codes = %w[no_response delivery]
+      codes << "contact" unless workflow.preserve_contact_hold_on_confirmation?(self)
+      workflow.close_visit_follow_ups(
+        self, "The appointment was confirmed.", codes: codes,
         actor: actor, kind: actor == "Patient" ? "confirmation" : "confirmed"
       )
     end

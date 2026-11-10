@@ -21,10 +21,6 @@ class Patient < PmsRecord
   end
 
   def display_name
-    name = "#{first_name} #{last_name}"
-    return "Demo Patient ##{id}" if name == "Demo Patient" ||
-      (first_name == "Demo Patient" && last_name == "Patient ##{id}")
-
-    name
+    "#{first_name} #{last_name}"
   end
 end

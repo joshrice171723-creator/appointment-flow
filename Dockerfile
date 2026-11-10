@@ -11,9 +11,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 WORKDIR /app
 COPY backend/Gemfile* ./
 RUN bundle install
-COPY backend/ ./
-COPY --from=frontend /workspace/backend/public/ ./public/
-RUN useradd --create-home flow && mkdir -p tmp log && chown -R flow:flow /app
+RUN useradd --create-home flow && install -d -o flow -g flow tmp log public
+COPY --chown=flow:flow backend/ ./
+COPY --chown=flow:flow --from=frontend /workspace/backend/public/ ./public/
 USER flow
 EXPOSE 8174
 CMD ["bundle", "exec", "puma", "-t", "1:5", "-b", "tcp://0.0.0.0:8174"]

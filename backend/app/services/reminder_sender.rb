@@ -65,17 +65,13 @@ class ReminderSender
   def process_visit(visit, pending_change:, responded:, open_issues:, opt_outs:, attempts:, send_reminders:)
     return 0 if pending_change || !within_outreach_window?(visit)
 
-    contact = @contact_policy.for_visit(visit)
-    hold_code = @contact_policy.hold_code(visit, contact: contact)
-    destinations = hold_code ? {} : @contact_policy.destinations(visit, contact: contact, opt_outs: opt_outs)
-    blocker = @contact_policy.issue_reason(visit, contact: contact, hold_code: hold_code,
-      destinations: destinations, opt_outs: opt_outs)
-    reconcile_contact_work(visit, blocker: blocker, conflicted: hold_code == :conflicting_details,
-      responded: responded, open_issues: open_issues)
+    decision = @contact_policy.decision(visit, opt_outs: opt_outs)
+    reconcile_contact_work(visit, decision: decision, responded: responded, open_issues: open_issues)
     review_pending = open_issues.any? { |issue| %w[patient ambiguous_reply].include?(issue.code) }
-    return 0 if blocker || !send_reminders || review_pending
+    return 0 if decision.reason_code || !send_reminders || review_pending
 
-    send_due_reminders(visit, contact: contact, destinations: destinations, attempts: attempts, responded: responded)
+    send_due_reminders(visit, contact: decision.recipient, destinations: decision.destinations,
+      attempts: attempts, responded: responded)
   end
 
   def within_outreach_window?(visit)
@@ -87,14 +83,19 @@ class ReminderSender
     initial_at.nil? || @now >= initial_at
   end
 
-  def reconcile_contact_work(visit, blocker:, conflicted:, responded:, open_issues:)
-    needs_response = !blocker && !visit.confirmed_at && !responded && visit.starts_at_utc <= @now + NO_RESPONSE_LEAD_TIME
+  def reconcile_contact_work(visit, decision:, responded:, open_issues:)
+    needs_response = !decision.reason_code && !visit.confirmed_at && !responded && visit.starts_at_utc <= @now + NO_RESPONSE_LEAD_TIME
     codes = open_issues.map(&:code)
     if codes.include?("no_response") && !needs_response
       @follow_ups.close_visit_follow_ups(visit, "The visit no longer needs a no-response follow-up.", codes: ["no_response"])
     end
-    if blocker
-      @follow_ups.issue(visit, "contact", blocker) if conflicted || !visit.confirmed_at
+    if decision.reason_code
+      if decision.reason_code == :conflicting_details || !visit.confirmed_at
+        @follow_ups.issue(visit, "contact", decision.reason, reason_code: decision.reason_code)
+      elsif open_issues.any? { |issue| issue.reason_code == "conflicting_details" } &&
+            !@contact_policy.verification_conflict?(visit)
+        @follow_ups.close_visit_follow_ups(visit, "The verified details conflict cleared.", codes: ["contact"])
+      end
       return
     end
     if codes.include?("contact")

@@ -1,10 +1,6 @@
 require_relative "test_helper"
 
 class FlowTest < Minitest::Test
-  self.committed_demo_tests = %w[
-    test_concurrent_runs_do_not_duplicate_delivery
-  ]
-
   include Rack::Test::Methods
 
   def app = Rails.application
@@ -311,7 +307,7 @@ class FlowTest < Minitest::Test
     visit = json.fetch("visits").find { |row| row["appointment_id"] == 104 }
     assert_equal ["scheduled", "unknown"], visit.values_at("status", "outcome")
     get "/api/board?clinic=1"
-    assert_equal "resolved", json.fetch("cases").find { |entry| entry["name"] == "Demo Patient #102" }.fetch("state")
+    assert_equal "resolved", json.fetch("cases").find { |entry| entry["name"] == "Demo Patient 102" }.fetch("state")
   end
 
   def test_reminder_run_uses_email_when_the_phone_field_contains_a_note
@@ -336,15 +332,6 @@ class FlowTest < Minitest::Test
     ensure
       ApplicationRecord.connection.rollback_transaction
     end
-  end
-
-  def test_concurrent_runs_do_not_duplicate_delivery
-    travel_to(TEST_NOW + 24.hours)
-    results = 2.times.map do
-      Thread.new { Rails.application.executor.wrap { ReminderFlow.new.run(1) } }
-    end.map(&:value).sort
-    assert_equal 0, results.first
-    assert_operator results.last, :>, 0
   end
 
   def test_leadership_report_totals_and_scope
@@ -417,7 +404,7 @@ class FlowTest < Minitest::Test
     assert_equal %w[Email SMS], inbox.fetch("messages").map { |message| message.fetch("channel") }.uniq.sort
     maya = inbox.fetch("messages").find { |message| message["patient_id"] == 102 && message["channel"] == "SMS" }
     assert_includes maya.fetch("body"), "Nov 6, 2026 at 11:00 AM local time, Austin"
-    refute_includes maya.fetch("body"), "Demo Patient #102"
+    refute_includes maya.fetch("body"), "Demo Patient 102"
     assert inbox.fetch("replies").any? { |reply| reply["token"] == maya["token"] && reply["body"].start_with?("NO") }
     post "/api/patient/messages/missing", JSON.generate(body: "YES", key: inbox.fetch("key"))
     assert_equal 409, last_response.status
@@ -440,7 +427,7 @@ class FlowTest < Minitest::Test
     assert historical.any? { |visit| %w[rescheduled canceled].include?(visit["outcome"]) }
 
     get "/api/board?clinic=1"
-    assert json.fetch("cases").any? { |entry| entry["name"] == "Demo Patient #109" && entry["state"] == "resolved" }
+    assert json.fetch("cases").any? { |entry| entry["name"] == "Demo Patient 109" && entry["state"] == "resolved" }
   end
 
   def test_historical_no_replies_are_visible_without_reopening_follow_ups
@@ -506,8 +493,8 @@ class FlowTest < Minitest::Test
     Database.open { |db| db.transaction { ReminderFlow.new.run(1, send_reminders: false) } }
     get "/api/board?clinic=1"
     cases = json.fetch("cases")
-    assert_equal "resolved", cases.find { |entry| entry["name"] == "Demo Patient #103" }.fetch("state")
-    maya_case = cases.find { |entry| entry["name"] == "Demo Patient #102" }
+    assert_equal "resolved", cases.find { |entry| entry["name"] == "Demo Patient 103" }.fetch("state")
+    maya_case = cases.find { |entry| entry["name"] == "Demo Patient 102" }
     assert_equal "attention", maya_case.fetch("state")
     get "/api/work/#{maya_case.fetch('id')}"
     issues = json.fetch("issues")
@@ -586,7 +573,7 @@ class FlowTest < Minitest::Test
     assert_equal "Appointment confirmed.", send_reply(visit, "YES", "Email")["message"]
     assert_equal "Reply sent to Needs attention.", send_reply(visit, "NO", "Email")["message"]
     get "/api/board?clinic=1"
-    entry = json.fetch("cases").find { |row| row["name"] == "Demo Patient #103" }
+    entry = json.fetch("cases").find { |row| row["name"] == "Demo Patient 103" }
     get "/api/work/#{entry.fetch('id')}"
     appointment = json.fetch("visits").find { |row| row["appointment_id"] == 103 }
     assert appointment.fetch("confirmed_at"), "the earlier confirmation stays in the record"

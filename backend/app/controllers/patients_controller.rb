@@ -7,14 +7,19 @@ class PatientsController < ApplicationController
     clinic_id = params[:clinic].presence&.to_i
     patient_id = params[:patient].presence&.to_i
     require_access(clinics.any? { |clinic| clinic["id"] == clinic_id }) if clinic_id
-    patients = ContactPermission.where(clinic_id: clinic_id).includes(:patient).order(:patient_id).map do |permission|
-      { "clinic_id" => permission.clinic_id, "id" => permission.patient_id, "name" => permission.patient.display_name }
-    end
-    require_access(patients.any? { |patient| patient["id"] == patient_id }) if patient_id
+    permissions = ContactPermission.where(clinic_id: clinic_id)
+    require_access(permissions.exists?(patient_id: patient_id)) if patient_id
+
     messages = Message.sent.conversation(clinic_id, patient_id).includes(:events).order(id: :desc)
-    render json: PatientInboxSerializer.new(messages).as_json.merge(
-      clinics: clinics, patients: patients, key: SecureRandom.hex(REPLY_REQUEST_KEY_BYTES)
+    payload = PatientInboxSerializer.new(messages).as_json.merge(
+      clinics: clinics, key: SecureRandom.hex(REPLY_REQUEST_KEY_BYTES)
     )
+    if !patient_id || params[:include_patients] != "0"
+      payload[:patients] = permissions.includes(:patient).order(:patient_id).map do |permission|
+        { "clinic_id" => permission.clinic_id, "id" => permission.patient_id, "name" => permission.patient.display_name }
+      end
+    end
+    render json: payload
   end
 
   def reply

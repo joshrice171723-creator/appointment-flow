@@ -1,10 +1,8 @@
 require_relative "test_helper"
 
 class ModelBoundariesTest < Minitest::Test
-  self.committed_demo_tests = %w[
-    test_models_and_bulk_sql_share_visibility_and_rollback
-    test_daily_batch_rolls_back_its_marker_and_deliveries_then_can_retry
-  ]
+  self.unpinned_rollback_tests = %w[test_models_and_bulk_sql_share_visibility_and_rollback]
+  self.committed_demo_tests = %w[test_daily_batch_rolls_back_its_marker_and_deliveries_then_can_retry]
 
   AUSTIN_CLINIC_ID = 1
   PHOENIX_CLINIC_ID = 5
@@ -53,7 +51,7 @@ class ModelBoundariesTest < Minitest::Test
       entry.issues.build(code: "no_response", visit: build_visit.call(12))
       unanswered = entry.issues.build(code: "no_response", visit: build_visit.call(10))
       entry.issues.build(code: "no_response", visit: build_visit.call(9), resolved_at: Time.current)
-      result = BoardCaseSerializer.new(entry, resolution: nil).as_json
+      result = BoardCaseSerializer.new(entry, resolution: nil, latest: nil).as_json
       assert_equal "2026-11-06T16:00:00Z", build_visit.call(10).starts_at_utc.iso8601
       assert_equal true, result.fetch("no_response")
       assert_equal false, result.fetch("delivery_failed")
@@ -61,7 +59,7 @@ class ModelBoundariesTest < Minitest::Test
       assert_equal result.fetch("no_response_start_at"),
         FollowUpIssueSerializer.new(unanswered, visible: true).as_json.fetch("start_at_utc")
       entry.issues.each { |issue| issue.resolved_at = Time.current }
-      resolved = BoardCaseSerializer.new(entry, resolution: nil).as_json
+      resolved = BoardCaseSerializer.new(entry, resolution: nil, latest: nil).as_json
       assert_nil resolved.fetch("no_response_start_at")
       assert_equal false, resolved.fetch("no_response")
       assert_equal false, resolved.fetch("reminders_blocked")
@@ -167,7 +165,7 @@ class ModelBoundariesTest < Minitest::Test
 
       assert_equal CHILD_PATIENT_ID, loaded_visit.patient_id
       assert_equal AUTHORIZED_GUARANTOR_ID, contact.id
-      assert_equal "Demo Patient ##{AUTHORIZED_GUARANTOR_ID}", contact.name
+      assert_equal "Demo Patient #{AUTHORIZED_GUARANTOR_ID}", contact.name
       assert_equal "(512) 555-0100", loaded_visit.clinic.phone
       assert_empty flow.load_visits(PHOENIX_CLINIC_ID, ids: [child_visit.id])
       assert_empty flow.load_visits(AUSTIN_CLINIC_ID, ids: [])

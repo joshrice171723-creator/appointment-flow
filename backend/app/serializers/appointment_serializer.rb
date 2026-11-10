@@ -17,7 +17,7 @@ class AppointmentSerializer
       "confirmed_at" => @visit&.confirmed_at,
       "name" => @visit ? @visit.patient_name : @appointment.patient.display_name,
       "provider_name" => @visit ? @visit.provider_name : @appointment.provider_name,
-      "declined_reply" => (reply if reply && reply.fetch("body").strip.match?(/\Ano[.!]*\z/i)),
+      "declined_reply" => (reply if reply && ReplyClassification.call(reply.fetch("body")) == :decline),
       "patient_reply" => reply,
       "hold" => @hold,
       "reply" => issues&.find { |issue| %w[patient ambiguous_reply].include?(issue["code"]) },

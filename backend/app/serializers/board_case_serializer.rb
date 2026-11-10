@@ -1,7 +1,8 @@
 class BoardCaseSerializer
-  def initialize(entry, resolution:)
+  def initialize(entry, resolution:, latest:)
     @entry = entry
     @resolution = resolution
+    @latest = latest
   end
 
   def as_json
@@ -20,7 +21,7 @@ class BoardCaseSerializer
       "owner" => @entry.owner&.name,
       "name" => patient_available ? @entry.patient.display_name : "Patient mapping needs review",
       "reason" => reason,
-      "latest" => patient_available ? @entry.events.max_by(&:id)&.body : nil,
+      "latest" => patient_available ? @latest : nil,
       "visits" => patient_available ? open_issues.map(&:visit_id).uniq.length : nil,
       "first_visit" => patient_available ? open_issues.map { |issue| issue.visit.start_at }.min : nil,
       "reminders_blocked" => issue_codes.include?("contact"),

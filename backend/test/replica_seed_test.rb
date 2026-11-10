@@ -2,6 +2,24 @@ require_relative "test_helper"
 require_relative "../db/replica/seeds"
 
 class ReplicaSeedTest < Minitest::Test
+  def test_setup_normalizes_only_legacy_demo_names
+    ReplicaSeed::Record.transaction do
+      repeated = ReplicaSeed::Patient.find(103)
+      unnumbered = ReplicaSeed::Patient.find(104)
+      unmatched = ReplicaSeed::Patient.find(106)
+      repeated.update!(first_name: "Demo Patient", last_name: "Patient #103")
+      unnumbered.update!(first_name: "Demo", last_name: "Patient")
+      unmatched.update!(first_name: "Demo Patient", last_name: "Patient #103")
+
+      assert_equal 2, ReplicaSeed.normalize_legacy_patient_names
+      assert_equal ["Demo Patient", "103"], repeated.reload.attributes.values_at("first_name", "last_name")
+      assert_equal ["Demo Patient", "104"], unnumbered.reload.attributes.values_at("first_name", "last_name")
+      assert_equal "Patient #103", unmatched.reload.last_name
+      assert_equal 0, ReplicaSeed.normalize_legacy_patient_names
+      raise ActiveRecord::Rollback
+    end
+  end
+
   def test_baseline_backfill_adds_september_once_without_changing_existing_appointments
     ReplicaSeed::Record.transaction do
       existing = ReplicaSeed::Appointment.order(:id).pluck(:id, :status)
@@ -28,7 +46,7 @@ class ReplicaSeedTest < Minitest::Test
         ReplicaSeed.load(now: now)
         patients = ReplicaSeed::Patient.order(:id).to_a
         assert_equal (1..patients.length).to_a, patients.map(&:id), seed_at
-        assert patients.all? { |patient| patient.first_name == "Demo Patient" && patient.last_name == "Patient ##{patient.id}" }, seed_at
+        assert patients.all? { |patient| patient.first_name == "Demo Patient" && patient.last_name == patient.id.to_s }, seed_at
 
         appointments = ReplicaSeed::Appointment.all.to_a
         appointments.group_by { |a| [a.clinic_id, a.start_at.to_date] }.each do |(_clinic, day), visits|

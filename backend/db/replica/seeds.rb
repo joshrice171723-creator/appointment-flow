@@ -31,7 +31,16 @@ class ReplicaSeed
   end
 
   def self.patient_name(id)
-    { first_name: "Demo Patient", last_name: "Patient ##{id}" }
+    { first_name: "Demo Patient", last_name: id.to_s }
+  end
+
+  def self.normalize_legacy_patient_names
+    repeated_name = Patient.where(first_name: "Demo Patient")
+      .where("last_name = 'Patient #' || id::text")
+    unnumbered_name = Patient.where(first_name: "Demo", last_name: "Patient")
+
+    repeated_name.or(unnumbered_name)
+      .update_all(first_name: "Demo Patient", last_name: Arel.sql("id::text"))
   end
 
   def self.backfill_history(first_day:)

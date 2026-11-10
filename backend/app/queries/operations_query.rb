@@ -5,14 +5,15 @@ class OperationsQuery
     patient ambiguous_reply other resolved open total decline_replies affirmative_review
     yes_call_replies yes_call_with_follow_up
   ].freeze
-  CONTACT_REASONS = ContactPolicy::HOLD_MESSAGES.merge(ContactPolicy::ISSUE_REASONS).invert.freeze
 
-  def self.call(now: Time.current)
-    new(now).call
+  def self.call(now: Time.current, month: nil)
+    new(now, month).call
   end
 
-  def initialize(now)
+  def initialize(now, month)
     @now = now
+    @detail_month = month == "current" ? now.utc.strftime("%Y-%m") : month
+    @detail_start = Date.iso8601("#{@detail_month}-01") if @detail_month
     @contact_policy = ContactPolicy.new(now)
     @rows = {}
     @clinics = Clinic.includes(:setting, :reporting_zone).index_by(&:id)
@@ -21,26 +22,10 @@ class OperationsQuery
   def call
     outreach_by_revision = message_outreach_by_revision
 
-    Appointment.includes(:patient).find_each do |appointment|
-      revision = revision_key(record: appointment, appointment_id: appointment.id)
-      outreach = outreach_by_revision.delete(revision)
-      recorded = reportable?(clinic_id: appointment.clinic_id, start_at: appointment.start_at, status: appointment.status)
-      row = row_for(clinic_id: appointment.clinic_id, start_at: appointment.start_at)
-      if recorded
-        row["total"] += 1
-        row[appointment.outcome] += 1
-      end
-      if appointment.patient
-        counts = row.fetch("follow_up")
-        counts["missing_birthdate"] += 1 if appointment.patient.birthdate.nil?
-        phone = appointment.patient.wireless_phone
-        if phone.blank?
-          counts["missing_phone"] += 1
-        elsif !@contact_policy.phone(phone)
-          counts["invalid_phone"] += 1
-        end
-      end
-      count_outreach(row, outreach, recorded: recorded) if outreach
+    Appointment.find_in_batches do |appointments|
+      details = appointments.select { |appointment| detailed?(appointment.start_at) }
+      ActiveRecord::Associations::Preloader.new(records: details, associations: :patient).call
+      appointments.each { |appointment| count_appointment(appointment, outreach_by_revision) }
     end
 
     # Moved or removed visits keep their message history in the original clinic and month.
@@ -75,6 +60,33 @@ class OperationsQuery
 
   private
 
+  def detailed?(start_at)
+    @detail_month.nil? || start_at.strftime("%Y-%m") == @detail_month
+  end
+
+  def count_appointment(appointment, outreach_by_revision)
+    revision = revision_key(record: appointment, appointment_id: appointment.id)
+    outreach = outreach_by_revision.delete(revision)
+    recorded = reportable?(clinic_id: appointment.clinic_id, start_at: appointment.start_at, status: appointment.status)
+    row = row_for(clinic_id: appointment.clinic_id, start_at: appointment.start_at)
+    if recorded
+      row["total"] += 1
+      row[appointment.outcome] += 1
+    end
+    count_source_fields(row.fetch("follow_up"), appointment.patient) if detailed?(appointment.start_at) && appointment.patient
+    count_outreach(row, outreach, recorded: recorded) if outreach
+  end
+
+  def count_source_fields(counts, patient)
+    counts["missing_birthdate"] += 1 if patient.birthdate.nil?
+    phone = patient.wireless_phone
+    if phone.blank?
+      counts["missing_phone"] += 1
+    elsif !@contact_policy.phone(phone)
+      counts["invalid_phone"] += 1
+    end
+  end
+
   def message_outreach_by_revision
     outreach_by_revision = {}
     sent_items = MessageItem.where(message_id: Message.sent.select(:id))
@@ -86,12 +98,15 @@ class OperationsQuery
         message_ids: Set.new, reply_events: {}, replied: false, confirmed: false, guardian: false
       }
       outreach.fetch(:message_ids).add(item.message_id)
+      include_details = detailed?(item.visit.start_at)
       recipient_id = item.message.recipient_id
-      outreach[:guardian] ||= recipient_id.present? && recipient_id != item.visit.patient_id
+      if include_details
+        outreach[:guardian] ||= recipient_id.present? && recipient_id != item.visit.patient_id
+      end
       item.message.events.each do |event|
         next unless event.actor == "Patient"
 
-        if %w[reply ambiguous_reply late_reply].include?(event.kind) &&
+        if include_details && %w[reply ambiguous_reply late_reply].include?(event.kind) &&
            (event.visit_id.nil? || event.visit_id == item.visit_id)
           outreach.fetch(:reply_events)[event.id] = event
         end
@@ -105,7 +120,15 @@ class OperationsQuery
   end
 
   def count_follow_up_issues
-    FollowUpIssue.includes(:visit, :resolution_event).find_each do |issue|
+    issues = FollowUpIssue.all
+    if @detail_start
+      # Keep months represented only by older issues in the comparison.
+      issues.joins(:visit).distinct.pluck("desk.visits.clinic_id", Arel.sql("date_trunc('month', desk.visits.start_at)"))
+        .each { |clinic_id, start_at| row_for(clinic_id: clinic_id, start_at: start_at) }
+      visits = Visit.within_window(@detail_start, @detail_start.next_month)
+      issues = issues.where(visit_id: visits.select(:id))
+    end
+    issues.includes(:visit, :resolution_event).find_each do |issue|
       visit = issue.visit
       row = row_for(clinic_id: visit.clinic_id, start_at: visit.start_at)
       counts = row.fetch("follow_up")
@@ -114,7 +137,7 @@ class OperationsQuery
       counts["total"] += 1
       counts[issue.resolved_at ? "resolved" : "open"] += 1
       if issue.code == "contact"
-        reason = CONTACT_REASONS.fetch(issue.reason, :other)
+        reason = issue.reason_code.presence || "other"
         holds = row.fetch("contact_holds")[reason] ||= { "open" => 0, "appointment_outcome" => 0, "otherwise_resolved" => 0 }
         resolution = if !issue.resolved_at
           "open"
@@ -129,15 +152,12 @@ class OperationsQuery
   end
 
   def count_review_reply(counts, event)
-    text = event.body.to_s.strip
+    text = event.body.to_s
+    classification = ReplyClassification.call(text)
     had_follow_up = event.case_id.present? || event.kind == "ambiguous_reply"
-    if had_follow_up && text.match?(/\Ano(?:[!.]*|,\s+i (?:can't|cannot) make it[!.]*)\z/i)
-      counts["decline_replies"] += 1
-    end
-    return unless text.match?(/\A(?:yes|yeah|ya|sí|si)(?:[[:space:][:punct:]]|\z)/i)
-
-    counts["affirmative_review"] += 1 if had_follow_up
-    return unless text.match?(/\b(?:call me|llámame|llamame)\b/i)
+    counts["decline_replies"] += 1 if had_follow_up && classification == :decline
+    counts["affirmative_review"] += 1 if had_follow_up && ReplyClassification.affirmative_lead?(text)
+    return unless classification == :call_request
 
     counts["yes_call_replies"] += 1
     counts["yes_call_with_follow_up"] += 1 if had_follow_up

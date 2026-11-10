@@ -43,9 +43,9 @@ export default function Appointments() {
     week,
     date: selectedDay,
     today,
-  } = page.data || {};
+  } = page.lastLoadedData || {};
   const requestedDay = date === 'today' ? selectedDay : date;
-  const changingDate = requestedDay !== selectedDay;
+  const changingDate = !page.data;
   const dailyVisits = visits.filter(
     (visit) => visit.start_at.slice(0, 10) === selectedDay,
   );
@@ -89,7 +89,7 @@ export default function Appointments() {
           </button>
         ))}
       </div>
-      <AppointmentTable clinic={clinic} matching={matching} changingDate={changingDate} loading={page.loading} readError={page.error} filter={filter} />
+      <AppointmentTable clinic={clinic} matching={matching} changingDate={changingDate} loading={page.loading} readError={page.readError} filter={filter} />
     </Frame>
   );
 }

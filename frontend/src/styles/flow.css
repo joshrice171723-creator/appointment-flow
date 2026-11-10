@@ -877,6 +877,14 @@ tbody tr:last-child td {
   margin: 0 0 25px;
   font-size: 13px;
 }
+.flash + .reload-details {
+  margin-block: -12px 24px;
+}
+.flash.error {
+  background: #f7e7e1;
+  border-color: #deb2a5;
+  color: #7b3026;
+}
 .notice {
   background: #f4edda;
   border: 1px solid #e4d7b4;
@@ -1017,4 +1025,46 @@ tbody tr:last-child td {
     transition: none !important;
     animation: none !important;
   }
+}
+
+.patient-workspace-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin: 0 0 1rem;
+}
+
+.patient-workspace-summary {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.patient-workspace-summary button {
+  display: block;
+  margin-top: 0.35rem;
+}
+
+.patient-detail-field, .patient-workspace-adult, .patient-workspace-history {
+  margin-top: 0.75rem;
+  border-top: 1px solid var(--line);
+  padding-top: 0.75rem;
+}
+
+.patient-detail-field summary, .patient-workspace-history summary, .timeline summary {
+  cursor: pointer;
+}
+
+.patient-detail-field form {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.patient-workspace-message, .patient-workspace-evidence dd {
+  overflow-wrap: anywhere;
+}
+
+.patient-workspace-message {
+  white-space: pre-wrap;
 }

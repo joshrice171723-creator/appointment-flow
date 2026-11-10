@@ -4,9 +4,8 @@ import { path } from './shared/constants';
 import Launch from './features/workspaces/Launch';
 import Board from './features/patient-flow/Board';
 import Appointments from './features/appointments/Appointments';
-import Case from './features/follow-up/Case';
+import PatientWorkspace from './features/patient-workspace/PatientWorkspace';
 import Patient from './features/patient-inbox/Patient';
-import PatientDetails from './features/patient-details/PatientDetails';
 import Operations from './features/operations/Operations';
 
 const screens = {
@@ -16,8 +15,7 @@ const screens = {
   '/operations': Operations,
 };
 function screenForPath() {
-  if (path.startsWith('/work/')) return Case;
-  if (path.startsWith('/patient-details/')) return PatientDetails;
+  if (path.startsWith('/work/') || path.startsWith('/patient-details/')) return PatientWorkspace;
   return screens[path] || Launch;
 }
 

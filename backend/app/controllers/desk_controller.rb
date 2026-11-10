@@ -21,32 +21,34 @@ class DeskController < ApplicationController
   end
 
   def patient_details
+    staff, clinic = staff_scope
+    patient = scoped_patient(clinic.id)
+    entry = FollowUpCase.for_clinic(clinic.id).includes(:owner).find_by(patient_id: patient.id)
+    render json: CaseDetailQuery.call(entry, staff, clinic, patient: patient)
+  end
+
+  def patient_history
     _, clinic = staff_scope
     patient = scoped_patient(clinic.id)
-    active = patient.active_detail_verifications.includes(:staff).index_by(&:field)
-    details = PatientDetailVerification::FIELDS.map do |field, label|
-      verification = active[field]
-      {
-        field: field, label: label, pms_value: patient.read_attribute(field),
-        verified_value: verification&.verified_value, verified_at: verification&.verified_at,
-        verified_by: verification&.staff&.name, conflict: verification&.conflicted_at.present?,
-        matches_pms: verification&.aligned_at.present? && !verification.conflicted_at,
-        token: PatientDetailVerification.review_token(patient, field, verification)
-      }
-    end
-    render json: { patient_name: patient.display_name, clinic: ClinicSerializer.as_json(clinic), details: details }
+    filters = params.permit(:section, :filter, :cursor, :appointment_id, :message_id)
+    render json: PatientWorkspaceHistory.new(patient, clinic).call(**filters.to_h.symbolize_keys)
   end
 
   def verify_patient_detail
-    staff, clinic = staff_scope
-    scoped_patient(clinic.id)
-    fields = params.permit(:field, :verified_value, :token)
+    _, clinic = staff_scope
+    fields = params.permit(:field, :verified_value, :token, :originating_patient_id)
+    unless PatientDetailVerification::FIELDS.key?(fields[:field]) &&
+           fields[:verified_value].is_a?(String) && fields[:verified_value].present? &&
+           fields[:verified_value].bytesize <= 254 && fields[:token].to_s.match?(/\A[0-9a-f]{64}\z/)
+      raise ReminderFlow::Conflict, "Choose a detail and enter a value to verify."
+    end
+    verification_patient(clinic, fields)
     PmsSnapshot.new.refresh
 
     ApplicationRecord.transaction do
       Database.lock_snapshot
       staff, clinic = staff_scope(clinic_id: clinic.id)
-      patient = scoped_patient(clinic.id)
+      patient = verification_patient(clinic, fields)
       PatientDetailVerification.record!(patient: patient, staff: staff, field: fields[:field],
         value: fields[:verified_value], token: fields[:token])
     end
@@ -58,18 +60,22 @@ class DeskController < ApplicationController
     action = RecordFollowUp.new(
       outcome: params[:outcome], version: params[:version], issue_id: params[:issue], note: params[:note]
     )
-    refresh_source_for_final_outcome if action.requires_source_refresh?
-
-    result = action.reconcile_and_record(follow_up: entry, staff_id: staff.id)
+    result = action.call(follow_up: entry, staff_id: staff.id)
     render json: result, status: result[:error] ? :conflict : :ok
   end
 
   private
 
-  def refresh_source_for_final_outcome
-    PmsSnapshot.new.refresh
-  rescue ReminderFlow::Conflict
-    raise ReminderFlow::Conflict, "Appointment data could not be refreshed. You can still claim work or record a contact attempt."
+  def verification_patient(clinic, fields)
+    return scoped_patient(clinic.id) unless params.key?(:originating_patient_id)
+
+    require_access(fields[:originating_patient_id].to_s.match?(/\A[1-9]\d{0,18}\z/))
+
+    origin = ContactProfilesQuery.scope(clinic.id).find_by(id: fields[:originating_patient_id])
+    permission = origin && ContactPermission.find_by(clinic_id: clinic.id, patient_id: origin.id)
+    guardian = permission&.authorized_guarantor
+    require_access(guardian && guardian.id != origin.id && guardian.id == origin.guarantor_id && guardian.id.to_s == params[:id])
+    guardian
   end
 
   def calendar_date(today)

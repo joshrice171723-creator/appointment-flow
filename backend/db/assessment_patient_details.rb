@@ -28,8 +28,9 @@ class AssessmentPatientDetails
     format("(737) 558-%04d", id % 10_000)
   end
 
-  def initialize(now:)
+  def initialize(now:, source_snapshot:)
     @now = now
+    @source_snapshot = source_snapshot
   end
 
   # Called by db:seed under the app transaction and exclusive snapshot lock.
@@ -60,7 +61,6 @@ class AssessmentPatientDetails
     reconcile(appointment, at)
     run_reminders(appointment, at: at, send_reminders: false)
     verify(appointment.patient_id, staff, field: "birthdate", value: "1988-03-21", at: at + 10.minutes)
-    PmsSnapshot.new.refresh(observed_at: at + 12.minutes)
     run_reminders(appointment, at: at + 15.minutes, send_reminders: true)
     visit = Visit.current.find_by!(appointment_id: appointment.id)
     unless visit.messages.sent.exists? && FollowUpIssue.where(visit: visit, code: "contact").where.not(resolved_at: nil).exists?
@@ -70,15 +70,14 @@ class AssessmentPatientDetails
 
   def replay_phone_conflict(appointment, staff, setting)
     at = example_send_time(setting)
-    current_snapshot = PmsReplica.read
-    earlier_patients = current_snapshot.fetch("patients").map do |row|
+    earlier_patients = @source_snapshot.fetch("patients").map do |row|
       row.fetch("id") == appointment.patient_id ? row.merge("wireless_phone" => nil) : row
     end
-    earlier_snapshot = current_snapshot.merge("patients" => earlier_patients)
+    earlier_snapshot = @source_snapshot.merge("patients" => earlier_patients)
     PmsSnapshot.new(read_snapshot: -> { earlier_snapshot }).refresh
     verify(appointment.patient_id, staff, field: "wireless_phone",
       value: format("(737) 559-%04d", appointment.patient_id % 10_000), at: at + 10.minutes)
-    PmsSnapshot.new.refresh(observed_at: at + 12.minutes)
+    PmsSnapshot.new(read_snapshot: -> { @source_snapshot }).refresh(observed_at: at + 12.minutes)
     reconcile(appointment, at)
     run_reminders(appointment, at: at + 15.minutes, send_reminders: true)
     visit = Visit.current.find_by!(appointment_id: appointment.id)

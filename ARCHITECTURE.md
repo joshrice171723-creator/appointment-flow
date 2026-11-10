@@ -123,3 +123,9 @@ Controller responsibilities: `ApplicationController` shares CSRF protection and 
 
 
 Database setup: `bin/setup.rb` provisions accounts, calls `bin/setup_replica.rb` for the separate source migrations and `db/replica/seeds.rb`, runs `db/migrate/`, and loads `db/seeds.rb`. App setup imports the PMS snapshot and provisions clinic settings and staff from configuration. The workflow creates its own history. Tests load their own fixtures.
+
+## Reading the React code
+
+`requests.js` owns fetch, HTTP status interpretation, and response decoding. Only the API's explicit 409/422 error responses establish rejection; transport failures or malformed write results leave the outcome uncertain. `usePage` tracks reads separately from submissions, aborts obsolete reads, and does not repeat POSTs during recovery. A successful POST and its following GET have separate outcomes.
+
+`FollowUpForm` owns its selected issue, outcome, and note. Refresh cannot silently replace the selected issue with another appointment. `ReplyForm` is keyed by receipt and owns its text. Patient/clinic/channel controls cannot switch the request target while a reply is pending. Server records remain authoritative; forms retain local text on rejection or uncertainty.

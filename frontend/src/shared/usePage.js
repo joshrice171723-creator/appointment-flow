@@ -1,73 +1,43 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { loadJson, postJson, RequestError } from './requests';
 
 const REFRESH_INTERVAL_MS = 5 * 60 * 1000;
-
-async function requestJson(path, fields) {
-  const headers = { Accept: 'application/json' };
-  let response;
-
-  try {
-    const options = { headers };
-    if (fields) {
-      options.method = 'POST';
-      options.headers = {
-        ...headers,
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': document.querySelector('meta[name=csrf-token]').content,
-      };
-      options.body = JSON.stringify(fields);
-    }
-    response = await fetch('/api' + path, options);
-  } catch {
-    throw new Error(
-      'Could not reach Appointment Flow. Check that the app is running, then refresh.',
-    );
-  }
-
-  const payload = await response.json().catch(() => null);
-  if (!response.ok) {
-    throw new Error(
-      payload?.error ||
-        `Appointment Flow could not complete this request (HTTP ${response.status}). Refresh to try again.`,
-    );
-  }
-  if (!payload || typeof payload !== 'object') {
-    throw new Error(
-      'Appointment Flow returned an invalid response. Refresh to try again.',
-    );
-  }
-  return payload;
-}
+const NO_SUBMISSION = { status: 'idle' };
 
 export function usePage(url, { autoRefresh = false } = {}) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const latestRequest = useRef(0);
+  const [snapshot, setSnapshot] = useState(null);
+  const [read, setRead] = useState(null);
+  const [submission, setSubmission] = useState(NO_SUBMISSION);
+  const activeRead = useRef(null);
+  const loading = read?.url !== url || read.status === 'loading';
+  const readError = read?.url === url ? read.error : '';
+  const saveRefreshFailed = Boolean(readError && read.afterSave);
+  const busy = submission.status === 'saving';
 
-  const refresh = useCallback(async () => {
-    const requestId = ++latestRequest.current;
-    setError('');
-    setLoading(true);
+  const refresh = useCallback(async ({ afterSave = false } = {}) => {
+    activeRead.current?.abort();
+    const controller = new AbortController();
+    activeRead.current = controller;
+    setRead({ url, status: 'loading' });
 
     try {
-      const result = await requestJson(url);
-      if (requestId === latestRequest.current) setData(result);
+      const data = await loadJson(url, controller.signal);
+      if (controller.signal.aborted) return false;
+      setSnapshot({ url, data });
+      setRead({ url, status: 'ready' });
+      return true;
     } catch (error) {
-      if (requestId === latestRequest.current) setError(error.message);
-    } finally {
-      if (requestId === latestRequest.current) setLoading(false);
+      if (controller.signal.aborted) return false;
+      if (!(error instanceof RequestError)) throw error;
+      setRead({ url, status: 'failed', error: error.message, afterSave });
+      return false;
     }
   }, [url]);
 
   useEffect(() => {
-    setNotice('');
+    setSubmission(NO_SUBMISSION);
     refresh();
-    return () => {
-      latestRequest.current += 1;
-    };
+    return () => activeRead.current?.abort();
   }, [refresh]);
 
   useEffect(() => {
@@ -79,30 +49,68 @@ export function usePage(url, { autoRefresh = false } = {}) {
     return () => window.clearInterval(timer);
   }, [autoRefresh, busy, refresh]);
 
+  const data = snapshot?.url === url ? snapshot.data : null;
+  const canSubmit = Boolean(data) && !snapshot.needsRefresh && !busy && !readError && submission.status !== 'uncertain';
+  const feedbackId = ['rejected', 'uncertain', 'reviewed'].includes(submission.status)
+    ? 'action-feedback'
+    : undefined;
+
+  function requireFreshDetails() {
+    setSnapshot((current) => current?.url === url ? { ...current, needsRefresh: true } : current);
+  }
+
   async function submit(target, fields, afterSuccess) {
-    const pageRequestId = latestRequest.current;
-    setBusy(true);
-    setError('');
-    setNotice('');
+    if (!canSubmit) return;
+    // A background read may have started before this write. Keep the submitted view stable.
+    activeRead.current?.abort();
+    setRead({ url, status: 'ready' });
+    setSubmission({ status: 'saving' });
 
+    let result;
     try {
-      const result = await requestJson(target, fields);
-      if (pageRequestId !== latestRequest.current) return;
-
-      if (result.path) {
-        window.location.assign(result.path);
-        return;
-      }
-
-      setNotice(result.message);
-      afterSuccess?.();
-      await refresh();
+      result = await postJson(target, fields);
     } catch (error) {
-      if (pageRequestId === latestRequest.current) setError(error.message);
-    } finally {
-      setBusy(false);
+      if (!(error instanceof RequestError)) {
+        setSubmission(NO_SUBMISSION);
+        throw error;
+      }
+      if (!error.rejected) requireFreshDetails();
+      setSubmission({ status: error.rejected ? 'rejected' : 'uncertain', message: error.message });
+      return;
+    }
+
+    if (result.path) {
+      window.location.assign(result.path);
+      return;
+    }
+
+    // A successful POST is final even if reading the updated record fails.
+    requireFreshDetails();
+    setSubmission({ status: 'accepted', message: result.message });
+    afterSuccess?.();
+    await refresh({ afterSave: true });
+  }
+
+  async function reviewLatest() {
+    if (await refresh()) {
+      setSubmission((current) => current.status === 'uncertain'
+        ? { ...current, status: 'reviewed' }
+        : current);
     }
   }
 
-  return { data, error, notice, busy, loading, submit };
+  return {
+    data,
+    lastLoadedData: snapshot?.data,
+    readError,
+    saveRefreshFailed,
+    loading,
+    busy,
+    canSubmit,
+    submission,
+    feedbackId,
+    submit,
+    reviewLatest,
+    clearSubmission: () => setSubmission(NO_SUBMISSION),
+  };
 }

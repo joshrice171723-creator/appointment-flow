@@ -20,10 +20,12 @@ Stop with `docker compose down`; data persists in a volume. To intentionally dis
 
 ## Try the workflow
 
-1. Open **Front desk** and choose a configured clinic and staff member. Use **Appointments** to review the imported PMS schedule.
-2. Wait for the worker's first reminder batch during the clinic's send window. Open **Patient**, select that clinic and a patient with a reminder, then reply `YES` to confirm or `Please call me` to request staff review. The patient workspace uses a local inbox selector.
-3. Return to **Front desk**, open the reply in **Needs attention**, claim the case, and record the outcome. Messages, replies, and staff activity accumulate as the workflow runs.
-4. Open **Apex leadership** to compare recorded appointment outcomes. Reporting-only clinics can have historical appointments without sending reminders.
+Use a fresh stack with the default assessment seed. The reminder for this walkthrough is already in the simulated inbox, including outside the send window.
+
+1. Open **Patient**, select **Austin** and **Demo Patient 9201090**, then open **Text messages**. Use the seeded initial reminder ending with `Reply YES to confirm or NO for help.`
+2. Reply `No, I can't make it`. The inbox records the reply and sends it to **Needs attention** for review.
+3. Return to **Front desk**, select **Austin** and **Taylor Morgan**, and open **Demo Patient 9201090** under **Needs attention**. Open the affected appointment and its activity to see the initial reminder and the reply. The reply calls for staff review and the PMS booking stays scheduled.
+4. Claim the follow-up and record **Contact attempted** with a short note. The case stays open and the note appears in activity. To compare recorded outcomes across clinics, open **Apex leadership** from Workspaces.
 
 The local assessment starts with a September 2026 baseline and an October 1 reminder launch. The replica generates missing baseline appointments. Setup replays the closed months through the normal local sender, reply handler, and staff actions. Patients reply with YES, decline, ask for help, or leave the reminder unanswered. Staff claim and resolve replies that need review. Setup preserves existing patient workflow records and only backfills patients without prior visit records. The app continues with the ordinary worker for the current month.
 
@@ -33,7 +35,7 @@ Setup generates named synthetic patients and appointment data in the PMS replica
 
 The assessment assumes messaging permission is granted until revoked. Import creates SMS/email grants for new patient/clinic pairs at messaging-enabled clinics and preserves revocations and opt-outs. The supplied PMS schema has no consent fields. Guardian authorization is separate and import never grants it automatically.
 
-Setup creates five appointments per open day, Monday–Saturday, with the previous month for comparison and upcoming visits through at least the next ten days. Synthetic patients appear as Demo Patient #ID. Dates are set once. Past statuses are seeded directly. Future visits stay scheduled until the source changes; elapsed time alone does not establish attendance.
+Setup creates five appointments per open day, Monday–Saturday, with the previous month for comparison and upcoming visits through at least the next ten days. The PMS stores synthetic patients with `Demo Patient` as the first name and the patient ID as the last name. Dates are set once. Past statuses are seeded directly. Future visits stay scheduled until the source changes; elapsed time alone does not establish attendance.
 
 ## Automatic work
 
@@ -84,7 +86,7 @@ npx playwright install chromium
 npm run test:ui
 ```
 
-Eight browser tests run at 1366×768 and 1920×1080 and check patient selection, Spanish history, free-text entry, calendar navigation, leadership reporting, resolved activity history, empty-response errors, clearing a draft when changing patients, and excluding later declines from the Confirmed filter. The browser tests supply message and activity history through test responses. Backend tests cover actual workflow transitions using isolated databases.
+Browser tests run at 1366×768 and 1920×1080 and check patient selection, Spanish history, free-text entry, calendar navigation, leadership reporting, resolved activity history, empty-response errors, clearing a draft when changing patients, and excluding later declines from the Confirmed filter. Controlled browser tests also check late reads, rejected writes, uncertain write outcomes, failed refresh after acceptance, and draft identity. These tests supply message and activity history through test responses. Backend tests cover actual workflow transitions using isolated databases.
 
 ### Isolated scale check
 
@@ -122,7 +124,7 @@ This creates/replaces only `apex_scale_test` and `apex_scale_source_test`. It se
 
 The app uses Active Record models, plain Ruby services and serializers, esbuild, and one shared `usePage` hook. Internal workflows use model records; serializers define screen responses. Start with `ReminderSchedule` for timing, `ContactPolicy` for recipients, and `ReceiveReply` for reply handling. Rails migrations define the tables, and the replica seed creates synthetic PMS records. SQL remains for PostgreSQL database/account permissions, the bulk replica import, locks, the database clock, and the isolated scale fixture. Ordinary screens and workflow record operations use models. Full snapshot imports retain reporting history and guarantor-only patients. Measure the live dataset before designing bounded reads with explicit checks for missing tracked IDs.
 
-For case and calendar reply status, follow `Visit#latest_patient_reply` → `AppointmentSerializer` → `confirmationLabel` in `frontend/src/shared/format.js`. A recorded confirmation remains historical fact; an open reply review takes precedence in the displayed label. `declined_reply` identifies a whole-message NO, separately from no response.
+For case and calendar reply status, follow `Visit#latest_patient_reply` → `AppointmentSerializer` → `confirmationLabel` in `frontend/src/shared/format.js`. A recorded confirmation remains historical fact; an open reply review takes precedence in the displayed label. `declined_reply` identifies definite declines such as `NO` and `No, I can't make it`, separately from no response.
 
 `PmsSnapshot#refresh` owns the transaction for its lock, cached rows, and freshness timestamp. `RecordFollowUp` receives a case record and named action inputs inside the controller's transaction, after appointment reconciliation. Unexpected runner failures log the exception class, cause class, and source location; exception messages are omitted because they can contain patient text.
 
@@ -137,7 +139,7 @@ The package contains application source, setup scripts, dependency lockfiles, te
 - [Project context](PROJECT_CONTEXT.md) helps reviewers find code and decisions.
 - [Test performance audit](TEST_PERFORMANCE_AUDIT.md) records the test timings and run conditions.
 
-Controller responsibilities: `ApplicationController` shares request transactions and error handling; `DeskController` handles front-desk work; `PatientsController` handles inboxes and replies; `OperationsController` handles leadership reports; `WorkspacesController` serves the React shell and workspace selection.
+Controller responsibilities: `ApplicationController` shares CSRF protection and conflict handling; `DeskController` handles front-desk work; `PatientsController` handles inboxes and replies; `OperationsController` handles leadership reports; `WorkspacesController` serves the React shell and workspace selection.
 
 ## Database changes and demo data
 
@@ -155,3 +157,11 @@ bundle exec ruby bin/rails db:seed
 `db:seed` refreshes the PMS snapshot and creates missing clinic settings and staff from configuration. Existing workflow history stays in place. Compose sets `ASSESSMENT_REMINDERS_START` for its setup container. Set it to an empty value to skip the assessment history. The source fixture's writable Rails models are loaded only by setup and tests. Runtime reads the replica through the SELECT-only login.
 
 This version starts a new migration history. It does not upgrade the earlier SQL-based demo layout. To replace an older Docker demo, use `docker compose down -v`, then start again. This discards the disposable demo data. Normal restarts after this one-time rebuild retain data and run only pending migrations.
+
+## Request and recovery boundaries
+
+Staff writes in `DeskController#work` check case access and call `RecordFollowUp`. The service checks the request and refreshes the source for final outcomes before opening the action transaction. Access is checked again inside that transaction. `RecordFollowUp` locks and reloads the case before validating its version, owner, issue, and outcome. A returned conflict preserves reconciliation; an exception rolls back the action. The earlier successful source refresh remains committed. Patient replies check the workspace and receipt before an optional refresh, then load their target under the clinic lock.
+
+Read actions use Active Record queries without constructing a reminder workflow or database session. `Database::Session` remains for raw SQL fixtures and the scale command: it shares Rails' connection, materializes transactions before raw SQL, and preserves PostgreSQL result types without replacing Rails' timestamp decoder.
+
+In React, `requests.js` decodes HTTP results; `usePage` owns reads and submission status; each form owns its draft. Rejected writes retain the draft. An accepted write clears its submitted draft even when the following read fails. An uncertain write retains the draft and asks the user to reload and inspect the record before another submission. Recovery reloads do not repeat writes. Selection controls stay disabled while a write is pending.

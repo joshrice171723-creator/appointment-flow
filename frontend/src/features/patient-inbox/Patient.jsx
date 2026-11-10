@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MAX_REPLY_LENGTH } from '../../shared/constants';
 import { usePage } from '../../shared/usePage';
 import { Frame } from '../../shared/ui';
@@ -8,15 +8,53 @@ function sameTextConversation(first, second) {
   return first.sender === second.sender && first.destination === second.destination;
 }
 
+function ReplyForm({ canSend, sending, locked, feedbackId, sendReply }) {
+  const [draft, setDraft] = useState('');
+
+  function submitReply(event) {
+    event.preventDefault();
+    sendReply(draft, () => setDraft(''));
+  }
+
+  return (
+    <form className="panel patient-reply" onSubmit={submitReply} aria-describedby={feedbackId}>
+      <label htmlFor="body">Your reply</label>
+      <textarea
+        id="body"
+        required
+        maxLength={MAX_REPLY_LENGTH}
+        rows="3"
+        value={draft}
+        readOnly={locked}
+        onChange={(event) => setDraft(event.target.value)}
+        placeholder="Type any reply"
+      />
+      <button className="primary" disabled={!canSend}>
+        {sending ? 'Sending reply…' : 'Send reply'}
+      </button>
+    </form>
+  );
+}
+
 export default function Patient() {
   const [channel, setChannel] = useState('SMS');
   const [clinicId, setClinicId] = useState('');
   const [patientId, setPatientId] = useState('');
   const [selectedMessageToken, setSelectedMessageToken] = useState('');
-  const [replyBody, setReplyBody] = useState('');
-  const page = usePage(`/patient?clinic=${clinicId}&patient=${patientId}`);
+  const [attempt, setAttempt] = useState(null);
+  const [patientOptions, setPatientOptions] = useState([]);
+  const optionsFlag = patientId ? '&include_patients=0' : '';
+  const page = usePage(`/patient?clinic=${clinicId}&patient=${patientId}${optionsFlag}`);
+  const awaitingReplyOutcome = ['uncertain', 'reviewed'].includes(page.submission.status);
+  const canChangeConversation = !page.busy && !awaitingReplyOutcome;
   const data = page.data || {};
-  const patients = (data.patients || []).filter(
+  const currentOptions = page.data?.patients;
+
+  useEffect(() => {
+    if (currentOptions) setPatientOptions(currentOptions);
+  }, [currentOptions]);
+
+  const patients = (currentOptions || patientOptions).filter(
     (patient) => patient.clinic_id === Number(clinicId),
   );
   const messages = (data.messages || []).filter(
@@ -34,7 +72,7 @@ export default function Patient() {
     if (!alreadyListed) conversations.push(message);
   }
 
-  const selectedMessage = conversations.find(
+  const selectedMessage = (!canChangeConversation && attempt?.receipt) || conversations.find(
     (message) => message.token === selectedMessageToken,
   ) || conversations[0];
   let thread = [];
@@ -60,7 +98,8 @@ export default function Patient() {
 
   function clearConversation() {
     setSelectedMessageToken('');
-    setReplyBody('');
+    setAttempt(null);
+    page.clearSubmission();
   }
 
   function changeClinic(event) {
@@ -75,31 +114,41 @@ export default function Patient() {
   }
 
   function changeChannel(nextChannel) {
+    if (nextChannel === channel) return;
     setChannel(nextChannel);
     clearConversation();
   }
 
   function changeConversation(event) {
     setSelectedMessageToken(event.target.value);
-    setReplyBody('');
+    setAttempt(null);
+    page.clearSubmission();
   }
 
-  function sendReply(event) {
-    event.preventDefault();
-    page.submit(
-      '/patient/messages/' + selectedMessage.token,
-      { body: replyBody, key: data.key },
-      () => setReplyBody(''),
-    );
+  function sendReply(draft, clearDraft) {
+    if (!page.canSubmit) return;
+
+    const sameAttempt = attempt?.receipt.token === selectedMessage.token && attempt.body === draft;
+    const submission = sameAttempt ? attempt : { receipt: selectedMessage, body: draft, key: crypto.randomUUID() };
+    setAttempt(submission);
+    page.submit('/patient/messages/' + submission.receipt.token, {
+      body: submission.body,
+      key: submission.key,
+    }, () => {
+      setAttempt(null);
+      clearDraft();
+    });
   }
 
   return (
     <Frame
       introduction={
         <div className="patient-shell">
-          <a className="back" href="/">
-            ← Workspaces
-          </a>
+          {canChangeConversation && (
+            <a className="back" href="/">
+              ← Workspaces
+            </a>
+          )}
           <h1>Patient inbox</h1>
         </div>
       }
@@ -111,10 +160,11 @@ export default function Patient() {
         <select
           id="inbox-clinic"
           value={clinicId}
+          disabled={!canChangeConversation}
           onChange={changeClinic}
         >
           <option value="">Choose a clinic</option>
-          {page.data?.clinics.map((clinic) => (
+          {page.lastLoadedData?.clinics.map((clinic) => (
             <option key={clinic.id} value={clinic.id}>
               {clinic.name}
             </option>
@@ -126,6 +176,7 @@ export default function Patient() {
             <select
               id="inbox-patient"
               value={patientId}
+              disabled={!canChangeConversation}
               onChange={changePatient}
             >
               <option value="">Choose a patient</option>
@@ -143,6 +194,7 @@ export default function Patient() {
               <button
                 key={item}
                 aria-pressed={channel === item}
+                disabled={!canChangeConversation}
                 onClick={() => changeChannel(item)}
               >
                 {item === 'SMS' ? 'Text messages' : 'Email'}
@@ -160,6 +212,7 @@ export default function Patient() {
                 <select
                   id="example-message"
                   value={selectedMessage.token}
+                  disabled={!canChangeConversation}
                   onChange={changeConversation}
                 >
                   {conversations.map((item) => (
@@ -195,32 +248,24 @@ export default function Patient() {
                 </li>
               ))}
             </ol>
-            <form
-              className="panel patient-reply"
-              onSubmit={sendReply}
-            >
-              <label htmlFor="body">Your reply</label>
-              <textarea
-                id="body"
-                required
-                maxLength={MAX_REPLY_LENGTH}
-                rows="3"
-                value={replyBody}
-                onChange={(event) => setReplyBody(event.target.value)}
-                placeholder="Type any reply"
-              />
-              <button className="primary" disabled={page.busy}>
-                Send reply
-              </button>
-            </form>
+            <ReplyForm
+              key={selectedMessage.token}
+              canSend={page.canSubmit}
+              sending={page.busy}
+              locked={!canChangeConversation}
+              feedbackId={page.feedbackId}
+              sendReply={sendReply}
+            />
           </>
         ) : (
-          patientId && (
+          patientId && (page.loading ? (
+            <p role="status">Loading messages…</p>
+          ) : !page.readError && (
             <p>
               No simulated {channel === 'SMS' ? 'texts' : 'emails'} for this
               patient yet.
             </p>
-          )
+          ))
         )}
       </div>
     </Frame>

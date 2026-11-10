@@ -15,12 +15,14 @@ class Appointment < PmsRecord
   scope :within_window, ->(first, last) { where(start_at: first...last) }
   scope :chronological, -> { order(:start_at, :id) }
 
-  def self.needing_reconciliation(clinic_id, now:)
+  def self.needing_reconciliation(clinic_id, now:, appointment_ids: nil)
     first = (now - RECONCILIATION_LOOKBACK).change(usec: 0)
     last = (now + RECONCILIATION_LOOKAHEAD).change(usec: 0)
     upcoming = for_clinic(clinic_id).scheduled.within_window(first, last)
     tracked = where(id: Visit.current.for_clinic(clinic_id).select(:appointment_id))
-    upcoming.or(tracked).includes(:current_visit).order(:id).select do |appointment|
+    candidates = upcoming.or(tracked)
+    candidates = candidates.where(id: appointment_ids) if appointment_ids
+    candidates.includes(:current_visit).order(:id).select do |appointment|
       visit = appointment.current_visit
       visit.nil? || appointment.status != "scheduled" || !visit.matches_appointment?(appointment)
     end

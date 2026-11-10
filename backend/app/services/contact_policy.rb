@@ -91,7 +91,7 @@ class ContactPolicy
   def hold_code(visit, contact: for_visit(visit))
     return :patient_mapping unless visit.patient
     return :appointment_time if !visit.starts_at_utc || visit.start_at.sunday?
-    return :conflicting_details if contact_details_conflicted?(visit)
+    return :conflicting_details if verification_conflict?(visit)
     return :missing_age unless visit.patient.effective_detail("birthdate")
     return :authorized_adult unless contact
     return :no_contact unless contact.phone || contact.email
@@ -112,22 +112,22 @@ class ContactPolicy
     channels
   end
 
-  def issue_reason(visit, contact:, hold_code:, destinations:, opt_outs:)
-    if hold_code == :no_contact
-      return ISSUE_REASONS.fetch(contact.phone_on_file.blank? ? :missing_phone : :invalid_phone)
-    end
-    return HOLD_MESSAGES.fetch(hold_code) if hold_code
-    return if destinations.any?
+  Decision = Data.define(:recipient, :destinations, :reason_code, :reason)
 
-    opted_out = visit.sms_permitted? && opt_outs.include?(contact.phone)
-    ISSUE_REASONS.fetch(opted_out ? :opt_out : :permission)
+  def decision(visit, opt_outs:)
+    contact = for_visit(visit)
+    hold = hold_code(visit, contact: contact)
+    channels = hold ? {} : destinations(visit, contact: contact, opt_outs: opt_outs)
+    reason_code = delivery_blocker(visit, contact: contact, hold: hold, channels: channels, opt_outs: opt_outs)
+    Decision.new(recipient: contact, destinations: channels, reason_code: reason_code,
+      reason: ISSUE_REASONS[reason_code] || HOLD_MESSAGES[reason_code])
   end
 
-  private
-
-  def contact_details_conflicted?(visit)
+  def verification_conflict?(visit)
     patient = visit.patient
+    return false unless patient
     return true if patient.contact_details_conflicted?
+    return false unless Time.find_zone(visit.timezone)
 
     birthdate = patient.effective_detail("birthdate")
     cutoff = now.in_time_zone(visit.timezone).to_date << (ADULT_AGE_YEARS * 12)
@@ -135,6 +135,16 @@ class ContactPolicy
 
     guardian = visit.contact_permission&.authorized_guarantor
     guardian && guardian.id == patient.guarantor_id && guardian.contact_details_conflicted?
+  end
+
+  private
+
+  def delivery_blocker(visit, contact:, hold:, channels:, opt_outs:)
+    return contact.phone_on_file.blank? ? :missing_phone : :invalid_phone if hold == :no_contact
+    return hold if hold
+    return if channels.any?
+
+    visit.sms_permitted? && opt_outs.include?(contact.phone) ? :opt_out : :permission
   end
 
   def authorized_guarantor(patient, permission, adult_cutoff)

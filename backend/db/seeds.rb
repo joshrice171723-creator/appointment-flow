@@ -3,22 +3,23 @@ setup = setup_file ? JSON.parse(File.read(setup_file)) : {}
 
 ApplicationRecord.transaction do
   Database.lock_snapshot
-  PmsSnapshot.new.refresh
-
-  setup.fetch("reporting_clinics", []).each do |clinic|
-    ReportingClinicZone.find_or_create_by!(clinic_id: clinic.fetch("id")) do |zone|
-      zone.timezone = Time.find_zone!(clinic.fetch("timezone")).name
+  source_snapshot = PmsReplica.read
+  PmsSnapshot.new(read_snapshot: -> { source_snapshot }).refresh do
+    setup.fetch("reporting_clinics", []).each do |clinic|
+      ReportingClinicZone.find_or_create_by!(clinic_id: clinic.fetch("id")) do |zone|
+        zone.timezone = Time.find_zone!(clinic.fetch("timezone")).name
+      end
     end
-  end
 
-  setup.fetch("messaging_clinics", []).each do |clinic|
-    clinic_id = clinic.fetch("id")
-    ClinicSetting.find_or_create_by!(clinic_id: clinic_id) do |setting|
-      setting.timezone = Time.find_zone!(clinic.fetch("timezone")).name
-      setting.sender = clinic.fetch("sender")
-    end
-    clinic.fetch("staff").each do |name|
-      StaffMember.find_or_create_by!(clinic_id: clinic_id, name: name)
+    setup.fetch("messaging_clinics", []).each do |clinic|
+      clinic_id = clinic.fetch("id")
+      ClinicSetting.find_or_create_by!(clinic_id: clinic_id) do |setting|
+        setting.timezone = Time.find_zone!(clinic.fetch("timezone")).name
+        setting.sender = clinic.fetch("sender")
+      end
+      clinic.fetch("staff").each do |name|
+        StaffMember.find_or_create_by!(clinic_id: clinic_id, name: name)
+      end
     end
   end
 
@@ -26,11 +27,9 @@ ApplicationRecord.transaction do
     require_relative "assessment_history"
     require_relative "assessment_task_examples"
     require_relative "assessment_patient_details"
-    # Import again so the ordinary permission policy sees newly configured clinics.
-    PmsSnapshot.new.refresh
     now = ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current
     AssessmentTaskExamples.new(now: now).replay
-    AssessmentPatientDetails.new(now: now).replay
+    AssessmentPatientDetails.new(now: now, source_snapshot: source_snapshot).replay
     AssessmentHistory.new(launch: Date.iso8601(ENV.fetch("ASSESSMENT_REMINDERS_START")), now: now).replay
   end
 end
