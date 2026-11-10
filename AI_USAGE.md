@@ -25,8 +25,6 @@ Reading the code in RubyMine exposed concerns that the AI's earlier reviews had 
 
 Josh plans to use the human code-quality rubric on future projects, beyond this take-home. The rubric now treats clear controller responsibilities and easy-to-find routes as part of the standard for readable code. The reusable standard is whether a human engineer can find entry points, understand responsibilities, and trace and change behavior. Project-specific examples and exclusions should be adapted before reviewing another project; the rubric's evidence requirements still apply.
 
-For the initial coding guide, Josh supplied books and asked AI to gather guidance and page references across the chapters. The broad pass gave him a starting point within the assessment's time limit.
-
 ## How Josh used AI during development
 
 1. **Meta-prompting / reverse prompting.** Josh asked AI to help construct better prompts for deep investigations, including edge cases, untested assumptions, and questions that could expose gaps in the design.
@@ -195,7 +193,3 @@ Josh asked for a human readability rubric informed by engineering guidance, then
 Josh asked for backend tests, browser checks at both supported desktop sizes, scale measurements in disposable databases, and verification of extracted review packages. A passing checkout and a tested ZIP are different evidence; a code change after packaging requires a new package check.
 
 Passing tests do not establish production readiness or a real reduction in no-shows. The benchmark uses fake delivery, source imports still read full tables, and reporting grows with retained history. Real provider delivery needs durable reconciliation because an external send cannot roll back with the application database.
-
-## Closing
-
-Josh supplied the reasoning in DECISIONS.md and used AI to help organize and edit the wording. He is responsible for being able to explain, defend, and change the implementation.
