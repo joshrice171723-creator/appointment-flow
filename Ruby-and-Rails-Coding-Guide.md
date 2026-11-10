@@ -17,13 +17,13 @@ This guide uses readable chapters and excerpts selected for their relevance to t
 
 | Book | Reader ratings | Text used |
 | --- | --- | --- |
-| *99 Bottles of OOP*, second edition, Ruby, Sandi Metz, Katrina Owen and TJ Stankus | [4.55/5 from 676 ratings on the second-edition listing](https://www.goodreads.com/book/show/54500642-99-bottles-of-oop). Goodreads aggregates this work across editions. | [Author's Ruby sample v2.2.0](https://sandimetz.com/99bottles-sample-ruby). Chapter 1 in full, §§2.1–2.3 and selected material from chapters 8 and 9. |
-| *Practical Object-Oriented Design*, second edition, Sandi Metz | [4.50/5 from 68 paperback ratings and 4.58/5 from 88 Kindle ratings for the second edition](https://www.goodreads.com/work/editions/19059453-practical-object-oriented-design-in-ruby). | [Publisher sample, chapter 3 in full](https://www.informit.com/content/images/9780134456478/samplepages/9780134456478_Sample.pdf#page=24), printed pp. 37–59. Page references below use the printed numbers. |
-| *Eloquent Ruby*, first edition, Russ Olsen | [4.35/5 from 1,305 ratings on the first-edition listing](https://www.goodreads.com/en/book/show/9364729-eloquent-ruby). Goodreads aggregates the work across editions. | [Publisher sample, chapters 6 and 8 in full](https://www.informit.com/content/images/9780321584106/samplepages/0321584104.pdf), printed pp. 65–71 and 85–96. |
+| *99 Bottles of OOP*, second edition, Sandi Metz, Katrina Owen and TJ Stankus | [4.55/5 from 676 ratings on the second-edition listing](https://www.goodreads.com/book/show/54500642-99-bottles-of-oop). Goodreads aggregates this work across editions. | [Author's Ruby sample v2.2.0](https://sandimetz.com/99bottles-sample-ruby). Chapter 1 in full, §§2.1–2.3 and selected material from chapters 8 and 9. Also consulted §§2.9–2.10, 3.6 and 3.7.3 in the supplied JavaScript v2.0.0 PDF (297 PDF pages, 2020). |
+| *Practical Object-Oriented Design*, Sandi Metz | [4.50/5 from 68 paperback ratings and 4.58/5 from 88 Kindle ratings for the second edition](https://www.goodreads.com/work/editions/19059453-practical-object-oriented-design-in-ruby). | [Second-edition publisher sample, chapter 3 in full](https://www.informit.com/content/images/9780134456478/samplepages/9780134456478_Sample.pdf#page=24), printed pp. 37–59. Also consulted passages from chapters 4 and 9 in the supplied first edition, *Practical Object-Oriented Design in Ruby* (272 PDF pages, second printing, April 2013). |
+| *Eloquent Ruby*, first edition, Russ Olsen | [4.35/5 from 1,305 ratings on the first-edition listing](https://www.goodreads.com/en/book/show/9364729-eloquent-ruby). Goodreads aggregates the work across editions. | [Publisher sample, chapters 6 and 8 in full](https://www.informit.com/content/images/9780321584106/samplepages/0321584104.pdf), printed pp. 65–71 and 85–96. Also consulted passages from chapters 10 and 18 in the supplied first-edition PDF (442 PDF pages, first printing, February 2011). |
 
 These selections replace the earlier all-chapter coverage. The public second-edition *Eloquent Ruby* extracts cover different topics. The first edition provides the passages used here. The Hartl tutorial pages available in this session exposed the navigation and purchase page, so Rails behavior below is sourced to the Rails 8.1 documentation. *Design Patterns in Ruby* is omitted from this guide. The available book excerpts above directly address the decisions we need to make. The openly available first edition of *Programming Ruby* targets an older Ruby and adds little to those decisions.
 
-**Reading labels.** *Book* paraphrases the linked passage. *Framework* describes documented Rails behavior. *Apply here* is the project interpretation. Code blocks are original examples, with Rails fragments identified where they assume app classes or fixtures.
+**Reading labels.** *Book* paraphrases the cited passage. *Framework* describes documented Rails behavior. *Apply here* is the project interpretation. Code blocks are original examples, with Rails fragments identified where they assume app classes or fixtures. References to supplied PDFs identify both printed and viewer page numbers. The coverage table lists the portions consulted for the guide.
 
 <a id="router"></a>
 ## Find guidance by task
@@ -31,9 +31,10 @@ These selections replace the earlier all-chapter coverage. The public second-edi
 | If the reader needs to… | Start here |
 | --- | --- |
 | Understand why a branch exists | [B1 Show the cases](#b1), [B2 Delay speculative abstraction](#b2) |
-| Choose a name, input or value shape | [B6 Name the inputs](#b6), [B8 Distinguish labels and text](#b8) |
-| Decide where a collaborator or integration belongs | [B4 Make the dependency small](#b4), [B5 Isolate a changing interface](#b5), [B7 Depend on a useful behavior](#b7) |
-| Read a Rails action from route to result | [R1 Keep the request legible](#r1), [R2 Validate request shape and record scope](#r2) |
+| Choose a name, input or value shape | [B6 Name the inputs](#b6), [B8 Distinguish labels and text](#b8), [B9 Name the shared concept](#b9) |
+| Decide where a collaborator or integration belongs | [B4 Make the dependency small](#b4), [B5 Isolate a changing interface](#b5), [B7 Depend on a useful behavior](#b7), [B12 Ask for the outcome](#b12) |
+| Read a Rails action from route to result | [R1 Keep the request legible](#r1), [R2 Validate request shape and record scope](#r2), [B10 Keep each method at one level](#b10) |
+| Evaluate a block wrapper or around callback | [B11 Name the guarantee](#b11), [R3 Show what commits](#state-changes) |
 | Tell what survives a failure or retry | [R3 Show what commits](#state-changes), [R4 Keep external effects separate](#r4) |
 | Check a refactor or assess a test | [B3 Change structure under a check](#b3), [R5 Test at the boundary](#behavior-tests) |
 | Review the resulting change | [Ruby/Rails rubric](apex-human-code-quality-rubric-2026-11-06.md#focused-review) |
@@ -74,9 +75,9 @@ end
 <a id="b3"></a>
 ## B3. Use behavior to hold a refactor steady
 
-**Book.** The sample builds behavior through a failing check, a passing implementation and a structural improvement. The chapter 9 opening adds that tests can tell future readers how the domain works. [*99 Bottles of OOP*, §§2.1–2.2 and chapter 9 opening](https://sandimetz.com/99bottles-sample-ruby)
+**Book.** The sample builds behavior through a failing check, a passing implementation and a structural improvement. The chapter 9 opening adds that tests can tell future readers how the domain works. In §2.10, comparing the output of two cooperating methods can let the same defect pass on both sides of the assertion. Metz distinguishes internal queries from commands with effects another part of the application needs. [*99 Bottles of OOP*, §§2.1–2.2 and chapter 9 opening](https://sandimetz.com/99bottles-sample-ruby) · Supplied JavaScript v2.0.0, §§2.9–2.10, printed pp. 44–46 (PDF pp. 58–60) · *Practical Object-Oriented Design in Ruby*, first edition, chapter 9, “Testing Outgoing Messages,” printed pp. 215–216 (PDF pp. 240–241).
 
-**Apply here.** When moving reminder eligibility, name a specific allowed and excluded appointment. Reuse a check that catches a change in eligibility. A test that asserts the number of service calls usually won't tell a reader which appointments qualify.
+**Apply here.** When moving reminder eligibility, name a specific allowed and excluded appointment. Set the expected outcomes independently of the rule under test. A call count for an internal eligibility query usually says little about which appointments qualify. A recorded delivery, required job enqueue or absence of a duplicate can be a meaningful effect when it is part of the caller's contract.
 
 **Check.** Identify what would make the check fail. Compare the same contract before and after a structural change. Follow the repository's test policy and record any check you could not run.
 
@@ -151,6 +152,61 @@ end
 ```
 
 **Check.** Trace one valid value, one missing field and one blank value. Decide which can use a default and which signals an unexpected response.
+
+<a id="b9"></a>
+## B9. Find the shared concept in a concrete difference
+
+**Book.** The authors compare nearby cases and work through their smallest differences. When a remaining difference reveals a useful idea, they name it in the vocabulary of the problem. *99 Bottles of OOP*, second edition, supplied JavaScript v2.0.0, §§3.6 and 3.7.3, printed pp. 59–60 and 64–65 (PDF pp. 73–74 and 78–79).
+
+**Apply here.** Compare real reminder rules before creating a general policy. Initial and backup messages may share the requirement for a usable destination while having distinct due times. If a requirement changes which destinations qualify, give the shared decision a domain name. Keep independent schedule rules visible. Each structural step should preserve the affected behavior before you make a policy change.
+
+**Check.** Show two concrete cases and the one difference the extraction resolves. Name a case that would expose a false equivalence, such as an eligible destination whose reminder is still too early.
+
+<a id="b10"></a>
+## B10. Keep each method at one level of explanation
+
+**Book.** Olsen splits a working compression routine into methods with a single job, a consistent level of detail and names that explain their purpose. *Eloquent Ruby*, first edition, chapter 10, “Composing Methods for Humans,” printed pp. 121–122 (PDF pp. 149–150).
+
+**Apply here.** A request action should let the reader follow request scope, the operation and the response without reconstructing the storage format for a cached appointment. Put storage details with the code that reads or writes that representation. Keep decisions about authorization and commit order discoverable at the boundary where they matter.
+
+**Check.** Read the entry point without jumping into each method. You should be able to describe the order and what each step guarantees. If an extraction only renames a trivial call and gives the reader another file to visit, it has little value.
+
+<a id="b11"></a>
+## B11. Name the guarantee around a block
+
+**Book.** Olsen shows how an around method can centralize preparation and cleanup, return the block's result and handle failure consistently. The name should explain the operation in the caller's terms. *Eloquent Ruby*, first edition, chapter 18, printed pp. 224, 226 and 228 (PDF pp. 252, 254 and 256).
+
+**Apply here.** Keep a wrapper when it provides a genuine guarantee such as holding a lock through an operation. Read its name as a caller. A database helper that also decides whether to import source data or render a response makes those decisions harder to see. Where refresh and staff action have separate durability requirements, keep both boundaries apparent in the workflow. The book explains the block pattern. Rails and the assessment contract determine commit behavior.
+
+Original Ruby fragment. `File.open` owns the file's lifetime. The caller describes the work and receives its result.
+
+```ruby
+bytes_written = File.open(report_path, "w") do |file|
+  file.write(report_text)
+end
+```
+
+The file closes if the block raises. For Appointment Flow's database locks, verify the relevant connection and transaction guarantees separately.
+
+**Check.** Name the setup, result, cleanup and error behavior. Trace what commits separately from what the block returns.
+
+<a id="b12"></a>
+## B12. Ask the rule owner for the outcome
+
+**Book.** Metz contrasts telling a collaborator each preparation step with asking it for the prepared result. The caller stops knowing which steps the collaborator uses and has fewer methods to depend on. *Practical Object-Oriented Design in Ruby*, first edition, chapter 4, “Asking for ‘What’ Instead of Telling ‘How’,” printed pp. 69–72 (PDF pp. 94–97).
+
+**Apply here.** A reminder sender should be able to ask for the eligible recipient without knowing how contact preferences and guardian rules are checked. The recipient rule needs the facts it consumes. Passing a whole coordinator to the rule makes the reader trace a wider set of possible callbacks. Keep transaction and request ordering with the caller that genuinely owns them.
+
+Original Ruby fragment. The selector owns the recipient decision, and the caller still handles the outcome.
+
+```ruby
+recipient = recipient_policy.eligible_recipient_for(appointment)
+return :no_eligible_recipient unless recipient
+
+delivery.deliver(recipient: recipient, message: message)
+```
+
+**Check.** Change a recipient rule in your head. Which code would need to change, and would a caller still understand why it receives no recipient?
 
 <a id="r1"></a>
 ## R1. Make the Rails entry point legible

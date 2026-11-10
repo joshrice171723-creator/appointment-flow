@@ -15,10 +15,10 @@ Use this source-linked review checklist to assess whether a developer can unders
 | Criterion | What a reviewer should be able to show | Basis |
 | --- | --- | --- |
 | Business cases | Describe normal, rejected and special outcomes from the action and its rule. Point to the place each outcome is decided. | [B1](Ruby-and-Rails-Coding-Guide.md#b1) |
-| Proportion | Describe the burden removed by an extraction. Identify the requirement that makes its callers change together. Confirm the replaced path is gone. | [B2](Ruby-and-Rails-Coding-Guide.md#b2) |
-| Dependencies | List the information a rule consumes. Identify the actual owner of the decision and any changing external interface. | [B4–B5](Ruby-and-Rails-Coding-Guide.md#b4), [B7](Ruby-and-Rails-Coding-Guide.md#b7) |
+| Proportion | Describe the burden removed by an extraction. Show the concrete cases it unifies and the requirement that makes them change together. Confirm the replaced path is gone. | [B2](Ruby-and-Rails-Coding-Guide.md#b2), [B9](Ruby-and-Rails-Coding-Guide.md#b9) |
+| Dependencies | List the information a rule consumes. Identify the decision owner and the result callers request. Locate any changing external interface. | [B4–B5](Ruby-and-Rails-Coding-Guide.md#b4), [B7](Ruby-and-Rails-Coding-Guide.md#b7), [B12](Ruby-and-Rails-Coding-Guide.md#b12) |
 | Call-site contract | Explain ambiguous arguments, units, returned values and missing data by inspecting the call and its definition. | [B6](Ruby-and-Rails-Coding-Guide.md#b6), [B8](Ruby-and-Rails-Coding-Guide.md#b8) |
-| Request flow | Follow the route to the action, allowed input and scoped lookup, then to the response. Identify what a callback or custom connection helper does when it runs. | [R1–R2](Ruby-and-Rails-Coding-Guide.md#r1) |
+| Request flow | Follow the route to the action, allowed input and scoped lookup, then to the response. Identify each step at the request level and any guarantee provided by a callback or block wrapper. | [B10–B11](Ruby-and-Rails-Coding-Guide.md#b10), [R1–R2](Ruby-and-Rails-Coding-Guide.md#r1) |
 | Persistence and side effects | Predict state after success, failure and relevant retry. Show transaction and connection ownership. Check writes against the read-only PMS boundary. | [R3–R4](Ruby-and-Rails-Coding-Guide.md#state-changes) |
 | Behavioral evidence | Identify the exact regression a check catches. Pick a check at the rule, request, database or runtime boundary appropriate to the claim. | [B3](Ruby-and-Rails-Coding-Guide.md#b3), [R5](Ruby-and-Rails-Coding-Guide.md#behavior-tests) |
 
