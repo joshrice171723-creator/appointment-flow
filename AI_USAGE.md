@@ -2,6 +2,8 @@
 
 This record was compiled from the project history with AI assistance.
 
+Josh wrote `DECISIONS.md`.
+
 ## Tools used and their roles
 
 | Tool | Role |
@@ -139,6 +141,16 @@ These examples show how Josh evaluated AI suggestions, tested assumptions, and m
 
     Josh then asked whether the demonstrated database aggregation could use Active Record and chose live calculation instead of saved reports. He also questioned whether preloading every month's detail was necessary if the backend became fast enough. Codex replaced record-by-record appointment and issue counting with grouped Active Record queries, limited reply events to the patient events used by reporting, projected message links without constructing full models, and reused clinic time zones. Month selection still requests its detail. No reporting table, cache, worker, or dependency was added. Josh requested before/after measurements, completion of the deferred tests, and this record of his pushback. The measured scope and limitations are below.
 
+38. **Building review guides from the supplied books.** Josh asked Codex to turn selected passages into practical guidance for Rails and React. Codex drafted the guides and linked their review criteria to the relevant book passages and framework documentation. Josh directed Codex to make both checklists usable by an AI reviewer through source traces and executed checks, with unverified criteria marked explicitly. See the [Rails guide](Ruby-and-Rails-Coding-Guide.md) and [frontend guide](Frontend-Coding-Guide.md).
+
+39. **Tracing Rails writes and the patient workspace.** Codex gave source reconciliation, reply handling, and staff actions distinct entry points and added request checks for what persists when a staff action is rejected after a successful source refresh. Codex also separated the backend and frontend directories and brought staff follow-up, appointment history, and local patient detail verification into one patient workspace. The contact workflow holds reminders when verified details conflict with the PMS. On the frontend, Codex traced delayed reads and uncertain writes, and added browser cases for preserving drafts and keeping feedback tied to the correct record.
+
+40. **Investigating the slow seed test.** Codex traced the extra work to a test replaying 135 historical appointments through the reminder, reply, and staff-action workflows. It reduced that test to six representative appointments covering backup email, confirmation, no response, staff resolution, and repeat setup. The change was verified in later suite runs. The test's individual speedup was not measured.
+
+41. **Profiling the 4,000-message batch.** Josh asked whether the batch could run in under 30 seconds. Codex found repeated per-appointment database work during reconciliation and grouped the appointment locks, visit lookups, and replacement inserts while retaining validation and the enclosing transaction. The prepared 60-clinic fixture took **162.392 seconds** to record 4,000 simulated deliveries. A repeat sent zero duplicates. The target remained unmet. The prepared-fixture run excluded source import, and the archived 240.394-second run used a different revision and environment. A separate fresh assessment setup took **103.957 seconds**, including **91.233 seconds** for app seeding.
+
+42. **Regrading after a targeted readability change.** At Josh's request, Codex applied the original 100-point rubric in a disposable checkout. The baseline scored **90/100**. Codex then made confirmation and follow-up closure visible at both call sites, checked visit eligibility under the row lock, and named the assessment replay method for its precondition. The rerun scored **95/100**, above the historical provisional **93/100**. Both full backend runs passed **116 tests and 1,786 assertions**. The tested revision was brought onto local `main`. The [code quality history](docs/code-quality-history.md) records the scores, exercises, and evidence.
+
 ## Leadership report performance evidence
 
 Measured November 10, 2026, against the synthetic assessment database: **815 appointments and 125 issues**. The baseline was the original `OperationsQuery` from local revision `29f9faf`; the candidate was the live Active Record aggregation change. Both ran in the same Rails process against one read-only, repeatable-read database snapshot, with the same clock and the Active Record query cache disabled. Complete outputs matched for all-month, current-month, October, and September requests before timing.
@@ -159,7 +171,7 @@ Nine browser month changes on the rebuilt app ranged from **264 ms to 4,356 ms**
 
 After the backend suite stopped, the same nine-change browser sweep had a **228 ms median**, ranging from **154 ms to 1,449 ms**. Per-month medians were 228 ms for November, 284 ms for October, and 194 ms for September. This is a small local sample, with occasional slower responses still present.
 
-Resuming the deferred checks also found stale reply/Phoenix expectations, a real gap where a reply-review task remained open after all candidate appointments finished, and a test-order fixture collision after a committed transaction test. Codex corrected these without changing the SELECT-only PMS boundary or removing transaction, retry, and concurrency checks. The final backend run passed **113 tests and 1,775 assertions** in **248.76 seconds for the whole Docker test command** (224.09 seconds inside the test runner). The browser suite passed **31 checks** at the two supported desktop sizes; frontend compilation and inspection of both clinic summaries also passed. These are current checks, distinct from the historical suite counts elsewhere in this document.
+Resuming the deferred checks also found stale reply/Phoenix expectations, a real gap where a reply-review task remained open after all candidate appointments finished, and a test-order fixture collision after a committed transaction test. Codex corrected these without changing the SELECT-only PMS boundary or removing transaction, retry, and concurrency checks. The final backend run passed **113 tests and 1,775 assertions** in **248.76 seconds for the whole Docker test command** (224.09 seconds inside the test runner). The browser suite passed **31 checks** at the two supported desktop sizes; frontend compilation and inspection of both clinic summaries also passed. These checks apply to the leadership reporting revision and its deferred workflow fixes.
 
 ## Other issues found through review and checks
 

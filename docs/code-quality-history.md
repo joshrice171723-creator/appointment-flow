@@ -2,6 +2,8 @@
 
 ## Original weighted rubric review
 
+**95/100** for the confirmation refactor at `799d1fa`, up from **90/100** in the same review and above the historical provisional **93/100**. Local `main` includes the tested revision.
+
 November 10, 2026. Scope: Appointment Flow Rails and React, with source sampling focused on reminder scheduling, patient replies, staff follow-up, the patient workspace, and reporting. The baseline was committed revision `b56be9d` (application source `ddf2b2c`). The user's uncommitted decisions edits were outside the snapshot. The candidate is `799d1fa`. The audit used the eight weights, 0–4 anchors, exercises and pass/cap rules from `655c0cc:apex-human-code-quality-rubric-2026-11-06.md`. The original rubric was read from Git without changing the current project rubrics.
 
 Earlier Nov. 7 reviews recorded 74/100 before V11 and 93/100 on the V11 candidate. Both were provisional AI source grades. The 82/100 from that session assessed the overall submission. It is separate from code quality. See session `01a1b838-b593-7570-812b-fafc0691d8bf`, lines 1045 and 1595. The formal review here uses the same weights. Earlier reviews and this review differ in evidence and sampling.
@@ -43,4 +45,4 @@ Guide B10 supports making the call site show these two operations at one level o
 
 Remaining priorities are to replace demo-dependent setup where a test can use a small local scenario, make the accepted-save callback timing easier to see at the frontend call site, and finish the short cost explanation in the decisions notes. A rerun should explain the fixture from the test, predict callback behavior for rejected and accepted writes, and identify the cost rule from the note.
 
-Both records were produced in a separate local worktree. The candidate and this history are on `audit/original-rubric`.
+Both reviews ran in a disposable worktree on `audit/original-rubric`. Local `main` was fast-forwarded to include the verified implementation and this report.
