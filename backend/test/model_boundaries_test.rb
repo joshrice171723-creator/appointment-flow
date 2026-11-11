@@ -1,7 +1,10 @@
 require_relative "test_helper"
 
 class ModelBoundariesTest < Minitest::Test
-  self.unpinned_rollback_tests = %w[test_models_and_bulk_sql_share_visibility_and_rollback]
+  self.unpinned_rollback_tests = %w[
+    test_models_and_bulk_sql_share_visibility_and_rollback
+    test_bulk_appointment_locks_are_held_until_transaction_end
+  ]
   self.committed_demo_tests = %w[test_daily_batch_rolls_back_its_marker_and_deliveries_then_can_retry]
 
   AUSTIN_CLINIC_ID = 1
@@ -153,6 +156,69 @@ class ModelBoundariesTest < Minitest::Test
       phoenix = Appointment.needing_reconciliation(PHOENIX_CLINIC_ID, now: TEST_NOW)
       assert_equal expected_austin, austin.map(&:id)
       assert_equal (existing_phoenix_ids + [moved_clinic.id]).sort, phoenix.map(&:id).sort
+    end
+  end
+
+  def test_bulk_appointment_locks_are_held_until_transaction_end
+    ids = [3_000_000_000, 992101]
+    try_locks = lambda do
+      Thread.new do
+        ApplicationRecord.connection_pool.with_connection do |connection|
+          connection.transaction do
+            ids.map do |id|
+              key = id % Database::LOCK_KEY_MODULUS
+              connection.select_value("SELECT pg_try_advisory_xact_lock(#{Database::APPOINTMENT_LOCK_NAMESPACE},#{key})")
+            end
+          end
+        end
+      end.value
+    end
+
+    ApplicationRecord.transaction do
+      Database.lock_appointments(ids.reverse + ids)
+      assert_equal [false, false], try_locks.call
+    end
+    assert_equal [true, true], try_locks.call
+  end
+
+  def test_reconciliation_validates_and_inserts_new_visits_in_batches
+    with_rollback do |_db|
+      ids = (992001..992020).to_a
+      Appointment.insert_all!(ids.map do |id|
+        { id: id, patient_id: ADULT_PATIENT_ID, clinic_id: AUSTIN_CLINIC_ID,
+          start_at: Time.utc(2026, 11, 12, 12), status: "scheduled" }
+      end)
+      queries = []
+      listener = ->(*arguments) { queries << arguments.last[:sql] unless arguments.last[:name] == "SCHEMA" }
+
+      ActiveSupport::Notifications.subscribed(listener, "sql.active_record") do
+        ReconcileAppointments.new(now: TEST_NOW).for_clinic(AUSTIN_CLINIC_ID)
+      end
+
+      visits = Visit.current.where(appointment_id: ids)
+      assert_equal ids, visits.order(:appointment_id).pluck(:appointment_id)
+      assert_equal [ADULT_PATIENT_ID], visits.distinct.pluck(:patient_id)
+      assert_equal [AUSTIN_CLINIC_ID], visits.distinct.pluck(:clinic_id)
+      assert_equal [Appointment.find(ids.first).confirmation_revision], visits.where(appointment_id: ids.first).pluck(:revision)
+      assert_operator queries.length, :<=, 12, "New visits should not require a query per record."
+      ReconcileAppointments.new(now: TEST_NOW).for_clinic(AUSTIN_CLINIC_ID)
+      assert_equal ids.length, Visit.current.where(appointment_id: ids).count
+    end
+  end
+
+  def test_bulk_reconciliation_preserves_required_clinic_setting_validation
+    with_rollback do |_db|
+      clinic_id = 992100
+      Clinic.insert_all!([{ id: clinic_id, name: "Unconfigured clinic" }])
+      Appointment.insert_all!([{
+        id: clinic_id, patient_id: ADULT_PATIENT_ID, clinic_id: clinic_id,
+        start_at: Time.utc(2026, 11, 12, 12), status: "scheduled"
+      }])
+
+      assert_raises(ActiveRecord::RecordInvalid) do
+        ReconcileAppointments.new(now: TEST_NOW).for_clinic(clinic_id)
+      end
+      refute Visit.exists?(appointment_id: clinic_id)
     end
   end
 

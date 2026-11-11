@@ -40,6 +40,17 @@ module Database
     ApplicationRecord.connection.execute("SELECT pg_advisory_xact_lock(#{APPOINTMENT_LOCK_NAMESPACE},#{key})")
   end
 
+  # Acquire the same appointment locks in a stable order, with one database round trip.
+  def self.lock_appointments(appointment_ids)
+    keys = appointment_ids.map { |id| Integer(id) % LOCK_KEY_MODULUS }.uniq.sort
+    return if keys.empty?
+
+    ApplicationRecord.connection.execute(<<~SQL)
+      SELECT pg_advisory_xact_lock(#{APPOINTMENT_LOCK_NAMESPACE}, key)
+      FROM (SELECT unnest(ARRAY[#{keys.join(',')}]) AS key ORDER BY key) ordered_keys
+    SQL
+  end
+
   def self.lock_request(request_key)
     connection = ApplicationRecord.connection
     key = connection.quote(request_key)

@@ -7,9 +7,8 @@ class ReconcileAppointments
   # The caller holds the clinic lock until its related writes commit.
   def for_clinic(clinic_id)
     @follow_ups.resolve_finished_follow_ups(clinic_id)
-    Appointment.needing_reconciliation(clinic_id, now: @now).each do |appointment|
-      reconcile_appointment(appointment, clinic_id: clinic_id)
-    end
+    appointments = Appointment.needing_reconciliation(clinic_id, now: @now)
+    reconcile_appointments(appointments, clinic_id: clinic_id)
     nil
   end
 
@@ -19,8 +18,8 @@ class ReconcileAppointments
     clinic_visits = Visit.for_clinic(clinic_id)
     affected_visits = clinic_visits.where(id: follow_up.issues.select(:visit_id))
       .or(clinic_visits.current.for_patient(follow_up.patient_id))
-    Appointment.needing_reconciliation(clinic_id, now: @now, appointment_ids: affected_visits.select(:appointment_id))
-      .each { |appointment| reconcile_appointment(appointment, clinic_id: clinic_id) }
+    appointments = Appointment.needing_reconciliation(clinic_id, now: @now, appointment_ids: affected_visits.select(:appointment_id))
+    reconcile_appointments(appointments, clinic_id: clinic_id)
     nil
   end
 
@@ -28,6 +27,30 @@ class ReconcileAppointments
   def reconcile_appointment(appointment, clinic_id:)
     Database.lock_appointment(appointment.id)
     previous_visit = Visit.current.find_by(appointment_id: appointment.id)
+    replacement = retire_changed_visit_and_build_replacement(appointment, previous_visit, clinic_id: clinic_id)
+    replacement&.tap(&:save!)
+  end
+
+  private
+
+  def reconcile_appointments(appointments, clinic_id:)
+    return if appointments.empty?
+
+    Database.lock_appointments(appointments.map(&:id))
+    current_visits = Visit.current.where(appointment_id: appointments.map(&:id)).index_by(&:appointment_id)
+    replacements = appointments.filter_map do |appointment|
+      retire_changed_visit_and_build_replacement(appointment, current_visits[appointment.id], clinic_id: clinic_id)
+    end
+    return if replacements.empty?
+
+    ActiveRecord::Associations::Preloader.new(records: replacements, associations: [:clinic, :clinic_setting]).call
+    replacements.each(&:validate!)
+    # These cache projections have no save callbacks; keep validation and database constraints.
+    rows = replacements.map { |visit| visit.attributes.except("id") }
+    Visit.insert_all!(rows, returning: false)
+  end
+
+  def retire_changed_visit_and_build_replacement(appointment, previous_visit, clinic_id:)
     revision = appointment.confirmation_revision
 
     if previous_visit && (previous_visit.revision != revision || appointment.status != "scheduled")
@@ -37,7 +60,7 @@ class ReconcileAppointments
     end
     return if previous_visit || appointment.status != "scheduled" || appointment.clinic_id != clinic_id
 
-    Visit.create!(
+    Visit.new(
       appointment_id: appointment.id, patient_id: appointment.patient_id,
       clinic_id: clinic_id, revision: revision, start_at: appointment.start_at
     )
