@@ -20,22 +20,6 @@ Looking at the supplied DB, I can quickly see a couple of things that should be 
 
 ---
 
-## I decided the project needed a human-readable coding rubric
-
-I went through the code myself because it's downright disrespectful to send this off and expect y'all to read it if I hadn't; plus, I need to be able to defend it. It worked, but it was the worst thing ever to read; it wasn't clean, not to my standards. My first approach was to ask for specific improvements. I decided the first approach wasn't good enough and time consuming, so I had AI help me build a rubric for human readability, guided by people in the industry I respect, such as Sandi Metz. Back at WeInfuse, I used to quote a few of Sandi Metz’s programming mantras.
-
-### What I changed after that:
-
-1. I removed the email portal, demo clock, communication-cost reporting, feature-pilot/settings controls, Demo Tools section, and time-spent entry to keep this focused on confirmations and staff follow-up.
-
-2. I simplified it to one Rails app and two databases, with the PMS connection still SELECT-only.
-
-3. I replaced ordinary SQL with Active Record and kept the patient and appointment records intact instead of turning them into hashes early. That made the data easier to follow.
-
-4. I removed dead methods, unused CSS, and duplicate paths so there wasn't old code left to figure out.
-
----
-
 ## Clarity
 
 Page 5 of the take-home assessment asks for clarity.
@@ -47,6 +31,8 @@ That someone might be me a few months from now, and you should always be kind to
 This exercise brought me back to a part of development I’ve always cared about: the craft of writing code that someone else can pick up, follow, and enjoy working with. I didnt want to have to memorise 1000s of lines of code to defend my work live infront of yall. Proper code should be easily readable and changeable where if you just picked it up for the first time you can understand it with minimul effort.
 
 After some time away from coding, I stepped back in and leaned heavily into AI. Lately, I’ve been focused on building AI systems, making them more capable, and testing how far I could push them. I spent a lot of time on the product and user experience, without slowing down enough to read the code underneath. This assignment exposed that blind spot in my workflow and AI harness.
+
+I went through the code myself because it's downright disrespectful to send this off and expect y'all to read it if I hadn't; plus, I need to be able to defend it. It worked, but it was the worst thing ever to read; it wasn't clean, not to my standards. My first approach was to ask for specific improvements. I decided the first approach wasn't good enough and time consuming, so I had AI help me build a rubric for human readability, guided by people in the industry I respect, such as Sandi Metz. Back at WeInfuse, I used to quote a few of Sandi Metz’s programming mantras.
 
 ### The Solution:
 
@@ -83,7 +69,7 @@ I used AI to explore a bigger version first, then cut it back for the take-home.
 
 3. **Patients.** I removed the portal I’d built for email reminders. It added another place for the patient to go when a reply could do the job. I kept replies simple and gave the front desk a way to handle anything that needed a person.
 
-4. **The person reviewing this.** I wanted y’all to be able to follow a reminder, a patient reply, and the front-desk follow-up without working through a bunch of extra screens. That also gave me a smaller codebase I could explain and defend.
+4. **The person reviewing this.** I wanted y’all to be able to follow a reminder, a patient reply, and the front-desk follow-up without working through a bunch of extra screens. That also gave me a smaller codebase I could explain and defend. I removed the demo clock, feature-pilot/settings controls, and Demo Tools section.
 
 ---
 
