@@ -2,7 +2,6 @@
 /graft/
 /.idea/
 /.ignore
-/REFACTOR_REVIEW.md
 
 /.venv/
 /.pgdata/
