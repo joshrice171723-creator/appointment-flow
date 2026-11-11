@@ -4,13 +4,15 @@ Rebuilt 2026-11-10 as a source-linked review checklist. The earlier numerical we
 
 ## Focused review of a change
 
+Complete the review independently using source traces and checks you can run. Assess readability by tracing concrete inputs, decisions, and outcomes to their owners. Use automated checks for claims about executed behavior and mark unavailable checks Unverified.
+
 Use the applicable rows to review one workflow at a time. Begin at the entry point and follow the inputs, state owner, event, request, server result, and visible result. If this is a refactor, trace that path before and after and describe what became easier to understand. Read the relevant source passage in the [frontend guide](Frontend-Coding-Guide.md#start) when a finding depends on its guidance.
 
 For JavaScript structure and behavior tests, use the [nine-chapter reference for 99 Bottles of OOP](Frontend-Coding-Guide.md#bottles-js-chapters). Cite the relevant entry and page reference when a book principle supports a recommendation. Use the guide's React and browser references to assess framework behavior.
 
 Use [Current React practice](Frontend-Coding-Guide.md#react-practice) for component structure, render purity, record identity, effect cleanup and request outcomes. Its source notes distinguish the book passages from the React.dev APIs used in the examples.
 
-Mark each applicable row **Supported**, **Needs revision**, or **Unchecked**. Use **Not applicable** when a row genuinely falls outside the changed path. Write the evidence and consequence of each finding. A score would mix separate questions, such as whether the code explains the workflow and whether the browser exercise actually passed.
+Rate each row **Meets**, **Revise**, **Unverified**, or **Outside scope**. Use Meets when the cited evidence supports the criterion, Revise for a concrete deficiency, Unverified when necessary evidence is missing, and Outside scope when the criterion does not apply. Write the evidence and consequence of each finding. Keep ratings per criterion.
 
 | Check | What a reviewer should be able to establish | Evidence to look for |
 | --- | --- | --- |
@@ -26,6 +28,8 @@ Mark each applicable row **Supported**, **Needs revision**, or **Unchecked**. Us
 
 ## Recording findings
 
-For each problem, provide a file and line, what the reader or user experiences, the consequence, and a correction that fits the path. For example, a source trace may show that an older load updates the current list. A controlled browser exercise can establish that switching clinics actually displays the wrong rows. Mark the second claim **Unchecked** until the exercise runs.
+For each problem, provide a file and line, what the reader or user experiences, the consequence, and a correction that fits the path. For example, a source trace may show that an older load updates the current list. A controlled browser exercise can establish that switching clinics actually displays the wrong rows. Mark the second claim **Unverified** until the exercise runs.
 
-Prioritize broken actions, incorrect data, wrong-record effects, unrecoverable drafts, inaccessible controls, and other consequential findings according to the changed scope. Record material unverified paths. For whole-app work, review the Rails contract with the [backend rubric](apex-human-code-quality-rubric-2026-11-06.md) and trace any shared finding through both sides once. Record actual human review separately if it takes place.
+Prioritize broken actions, incorrect data, wrong-record effects, unrecoverable drafts, inaccessible controls, and other consequential findings according to the changed scope. Record material unverified paths. For whole-app work, review the Rails contract with the [backend rubric](apex-human-code-quality-rubric-2026-11-06.md) and trace any shared finding through both sides once.
+
+For a historical comparison, record the code revision, rubric revision, reviewed workflows, criterion ratings, and evidence used. Compare ratings across runs with matching criteria and scope.

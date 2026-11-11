@@ -7,10 +7,12 @@ Use this source-linked review checklist to assess whether a developer can unders
 <a id="focused-review"></a>
 ## Focused review of a change
 
+Complete the review independently using source traces and checks you can run. Assess readability by tracing concrete inputs, decisions, and outcomes to their owners. Use automated checks for claims about executed behavior and mark unavailable checks Unverified.
+
 1. Name the entry point, behavior and constraint under review. Start with a real case and inspect its callers and tests.
 2. Use the applicable rows below. For a refactor, trace the same case before and after. Explain which fact is easier to find or which dependency is easier to understand.
-3. Record **Meets**, **Revise**, **Unverified** or **Outside scope** for each applicable area. Use a file and line, an observed consequence and a concrete correction for each finding. Distinguish a demonstrated defect, an unresolved risk and a preference.
-4. Report evidence separately. Source review establishes what the code says. An executed check establishes behavior in the checked environment. A human's acceptance requires a human's review.
+3. Record **Meets**, **Revise**, **Unverified** or **Outside scope** for each area. Use Meets when the cited evidence supports the criterion, Revise for a concrete deficiency, Unverified when necessary evidence is missing, and Outside scope when the criterion does not apply. Use a file and line, an observed consequence and a concrete correction for each finding. Distinguish a demonstrated defect, an unresolved risk and a preference.
+4. Report evidence separately. Source review establishes what the code says. An executed check establishes behavior in the checked environment.
 
 Use the [40-chapter reference](Ruby-and-Rails-Coding-Guide.md#chapter-reference) for the principle behind an applicable criterion. Cite the entry and its page reference when the principle supports a recommendation. Explain the reading burden or behavior in the code under review.
 
@@ -39,3 +41,5 @@ An illustrative controller passes `refresh: true` into a shared transaction help
 ## Handoff
 
 Record the revision and paths reviewed, a before-and-after trace where relevant, findings by consequence, and the checks run at each boundary. Mark any untested behavior as such. Review results apply to the examined paths and revision.
+
+For a historical comparison, record the code revision, rubric revision, reviewed workflows, criterion ratings, and evidence used. Compare ratings across runs with matching criteria and scope.
