@@ -65,7 +65,11 @@ Each closed issue links to its resolution event. The board reads the recorded ac
 
 The local sign-in stub scopes staff by clinic on the server. Leadership receives aggregate data. The patient simulator loads the chosen clinic and patient's conversation. Setup generates relative dates once; runtime uses real time. Tests freeze time with separate source and app databases.
 
-Before production, replace the stub with Apex's identity provider and enforce clinic membership for every staff request, give leadership an explicit aggregate-reporting role, and remove the patient simulator. The granted-until-revoked policy is an assessment assumption; production needs a verified source of permission evidence. Real-provider secrets, inbound request authentication, and durable delivery reconciliation are not implemented. [DECISIONS.md](DECISIONS.md) records choices and open questions.
+For production, staff would sign in through Apex's identity provider. The server would use role-based access control to enforce least privilege. Front-desk staff could view patient and appointment details and record follow-up only for clinics they are assigned to. Leadership could see aggregate reports for clinics they are authorized to oversee. The leadership role alone would grant no access to patient conversations or staff actions.
+
+The server would check the role and clinic assignment on every request, including requests made directly to an API endpoint. Staff without the required access would be denied by default. The patient simulator would be removed before production.
+
+The granted-until-revoked policy is an assessment assumption; production needs a verified source of permission evidence. Real-provider secrets, inbound request authentication, and durable delivery reconciliation are not implemented. [DECISIONS.md](DECISIONS.md) records choices and open questions.
 
 ## Local packaging
 

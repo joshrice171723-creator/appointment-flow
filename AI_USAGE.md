@@ -42,8 +42,7 @@ Josh plans to use the human code-quality rubric on future projects, beyond this 
 11. **Decision challenges and research.** Josh used AI to question technical choices and investigate whether the reasoning behind them held up, including vendor eligibility and the source-system boundary.
 12. **Evidence-based verification.** Josh asked for code references, reproducible examples, and executed checks to support findings. An AI score or several agents agreeing was feedback, not proof.
 13. **Human-directed oversight.** Josh set the product direction, questioned assumptions, reviewed results, and corrected or rejected suggestions.
-14. **Interview preparation.** Josh used AI to identify decisions and code paths he needed to explain, defend, and be able to change.
-15. **Implementation assistance.** Alongside these review techniques, Josh used AI to help write and revise code, tests, synthetic data, and technical documentation. AI helped implement the project as well as review it.
+14. **Implementation assistance.** Alongside these review techniques, Josh used AI to help write and revise code, tests, synthetic data, and technical documentation. AI helped implement the project as well as review it.
 
 ## Product and engineering decisions Josh led
 
