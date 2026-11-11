@@ -47,4 +47,51 @@ class ReplicaTest < Minitest::Test
       assert_equal before, after
     end
   end
+
+  def test_refresh_keeps_demo_history_and_tracks_older_appointments_by_id
+    recent, old, tracked, moved, missing = (992401..992405).to_a
+    PG.connect(ENV.fetch("PMS_ADMIN_URL")) do |source|
+      source.exec_params(<<~SQL, [recent, old, tracked, moved])
+        INSERT INTO pms.appointments (id, patient_id, clinic_id, start_at, status)
+        SELECT sample.id, appointment.patient_id, appointment.clinic_id, sample.start_at, 'complete'
+        FROM (SELECT patient_id, clinic_id FROM pms.appointments ORDER BY id LIMIT 1) appointment
+        CROSS JOIN (VALUES ($1::bigint, '2026-10-01'::timestamp), ($2, '2024-10-01'),
+                           ($3, '2024-10-01'), ($4, '2024-10-01')) sample(id, start_at)
+      SQL
+      patient_id, clinic_id = source.exec_params(
+        "SELECT patient_id, clinic_id FROM pms.appointments WHERE id = $1", [tracked]
+      ).first.values_at("patient_id", "clinic_id")
+      Appointment.insert_all!([old, tracked, moved, missing].map do |id|
+        { id: id, patient_id: patient_id, clinic_id: clinic_id, status: "scheduled",
+          start_at: id == old || id == tracked ? Time.utc(2024, 10, 1) : Time.utc(2026, 10, 1) }
+      end)
+      Visit.insert_all!([{ appointment_id: tracked, patient_id: patient_id, clinic_id: clinic_id,
+                          revision: "tracked", start_at: Time.utc(2024, 10, 1) }])
+
+      PmsSnapshot.new.refresh
+
+      assert_equal "complete", Appointment.find(recent).status
+      assert_equal "scheduled", Appointment.find(old).status
+      assert_equal "complete", Appointment.find(tracked).status
+      assert_equal Time.utc(2024, 10, 1), Appointment.find(moved).start_at
+      assert_equal "complete", Appointment.find(moved).status
+      assert_equal "missing", Appointment.find(missing).status
+    ensure
+      source.exec_params("DELETE FROM pms.appointments WHERE id = ANY($1::bigint[])", ["{#{[recent, old, tracked, moved].join(',')}}"])
+    end
+  end
+
+  def test_empty_appointment_snapshot_preserves_cached_appointments_and_freshness
+    appointment = Appointment.scheduled.where(start_at: TEST_NOW..).first!
+    last_sync = SourceSync.find(1).last_synced_at
+    snapshot = PmsReplica.read.merge("appointments" => [])
+
+    with_replica(snapshot) do
+      error = assert_raises(ReminderFlow::Conflict) { PmsSnapshot.new.refresh }
+      assert_match(/returned no appointments/, error.message)
+    end
+
+    assert_equal "scheduled", appointment.reload.status
+    assert_equal last_sync, SourceSync.find(1).last_synced_at
+  end
 end

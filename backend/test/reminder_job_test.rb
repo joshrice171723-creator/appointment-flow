@@ -24,7 +24,7 @@ class ReminderJobTest < Minitest::Test
     original_logger = Rails.logger
     output = StringIO.new
     Rails.logger = Logger.new(output)
-    PmsReplica.define_singleton_method(:read) { raise ReminderFlow::Conflict, "private patient payload" }
+    PmsReplica.define_singleton_method(:read) { |**| raise ReminderFlow::Conflict, "private patient payload" }
     ClinicSetting.update_all(last_reminder_on: nil)
     before = [Message.count, SourceSync.first.last_synced_at]
     failure = assert_raises(ReminderJob::Failure) { ReminderJob.new.perform }

@@ -3,8 +3,10 @@ setup = setup_file ? JSON.parse(File.read(setup_file)) : {}
 
 ApplicationRecord.transaction do
   Database.lock_snapshot
-  source_snapshot = PmsReplica.read
-  PmsSnapshot.new(read_snapshot: -> { source_snapshot }).refresh do
+  now = ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current
+  source_snapshot = nil
+  PmsSnapshot.new.refresh(observed_at: now) do |snapshot|
+    source_snapshot = snapshot
     setup.fetch("reporting_clinics", []).each do |clinic|
       ReportingClinicZone.find_or_create_by!(clinic_id: clinic.fetch("id")) do |zone|
         zone.timezone = Time.find_zone!(clinic.fetch("timezone")).name
@@ -27,7 +29,6 @@ ApplicationRecord.transaction do
     require_relative "assessment_history"
     require_relative "assessment_task_examples"
     require_relative "assessment_patient_details"
-    now = ENV["SEED_AT"] ? Time.iso8601(ENV.fetch("SEED_AT")) : Time.current
     AssessmentTaskExamples.new(now: now).replay
     AssessmentPatientDetails.new(now: now, source_snapshot: source_snapshot).replay
     AssessmentHistory.new(launch: Date.iso8601(ENV.fetch("ASSESSMENT_REMINDERS_START")), now: now).replay

@@ -1,4 +1,5 @@
 class PmsSnapshot
+  APPOINTMENT_IMPORT_BATCH_SIZE = 2_000
   COLUMNS = {
     "clinics" => %w[id name address_line city state phone],
     "patients" => %w[id first_name last_name birthdate wireless_phone email preferred_language guarantor_id],
@@ -9,7 +10,7 @@ class PmsSnapshot
 
   CACHE_MODELS = { "clinics" => Clinic, "patients" => Patient, "appointments" => Appointment }.freeze
 
-  def initialize(read_snapshot: -> { PmsReplica.read })
+  def initialize(read_snapshot: nil)
     @read_snapshot = read_snapshot
   end
 
@@ -33,16 +34,40 @@ class PmsSnapshot
 
   # The cache rows and freshness timestamp commit or roll back together.
   def import_snapshot(observed_at:)
-    snapshot = @read_snapshot.call
+    if @read_snapshot
+      snapshot = @read_snapshot.call
+    else
+      since = appointment_history_start(observed_at)
+      watched_ids = watched_appointment_ids(since)
+      snapshot = PmsReplica.read(appointments_since: since, appointment_ids: watched_ids)
+    end
     validate_snapshot!(snapshot)
+    if watched_ids.present? && snapshot.fetch("appointments").empty?
+      raise ReminderFlow::Conflict, "PMS returned no appointments while the app is tracking appointments."
+    end
     upsert_source_records(snapshot)
     reconcile_patient_details(snapshot.fetch("patients"), at: observed_at)
-    yield if block_given?
+    yield snapshot if block_given?
     grant_default_demo_permissions
-    mark_missing_scheduled_appointments(snapshot.fetch("appointments"))
+    mark_missing_scheduled_appointments(snapshot.fetch("appointments"), watched_ids: watched_ids)
     record_sync_time
   rescue KeyError => error
     raise ReminderFlow::Conflict, "PMS snapshot unavailable: #{error.class}."
+  end
+
+  def appointment_history_start(observed_at)
+    previous_month = observed_at.to_date.prev_month.beginning_of_month
+    launch = ENV["ASSESSMENT_REMINDERS_START"].presence
+    return previous_month unless launch
+
+    [previous_month, Date.iso8601(launch).prev_month.beginning_of_month].min
+  end
+
+  def watched_appointment_ids(since)
+    open_visit_ids = FollowUpIssue.open.flat_map { |issue| [issue.visit_id, *issue.affected_visit_ids] }
+    tracked = Visit.current.or(Visit.where(id: open_visit_ids)).distinct.pluck(:appointment_id)
+    # An appointment that moves before the cutoff must still be read by ID.
+    tracked | Appointment.scheduled.where(start_at: since..).pluck(:id)
   end
 
   def reconcile_patient_details(patients, at:)
@@ -66,12 +91,13 @@ class PmsSnapshot
   def upsert_source_records(snapshot)
     COLUMNS.each do |table, columns|
       model = CACHE_MODELS.fetch(table)
-      rows = snapshot.fetch(table).map do |record|
-        columns.to_h { |column| [column, record[column]] }
+      records = snapshot.fetch(table)
+      batches = table == "appointments" ? records.each_slice(APPOINTMENT_IMPORT_BATCH_SIZE) : [records]
+      batches.each do |batch|
+        rows = batch.map { |record| columns.to_h { |column| [column, record[column]] } }
+        model.upsert_all(rows, unique_by: :id, returning: false, record_timestamps: false,
+                         on_duplicate: update_changed_rows(model, columns.drop(1)))
       end
-
-      model.upsert_all(rows, unique_by: :id, returning: false, record_timestamps: false,
-                       on_duplicate: update_changed_rows(model, columns.drop(1)))
     end
   end
 
@@ -95,10 +121,15 @@ class PmsSnapshot
     ContactPermission.insert_all(permissions, returning: false)
   end
 
-  def mark_missing_scheduled_appointments(appointments)
+  def mark_missing_scheduled_appointments(appointments, watched_ids:)
     # A missing appointment leaves outreach without counting as a scheduling outcome.
     source_ids = appointments.map { |appointment| appointment.fetch("id") }
-    Appointment.scheduled.where.not(id: source_ids).update_all(status: "missing")
+    missing = if watched_ids
+      Appointment.scheduled.where(id: watched_ids - source_ids)
+    else
+      Appointment.scheduled.where.not(id: source_ids)
+    end
+    missing.update_all(status: "missing")
   end
 
   def record_sync_time

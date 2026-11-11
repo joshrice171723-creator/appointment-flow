@@ -91,7 +91,7 @@ class RequestFailureContractTest < Minitest::Test
     entry = FollowUpCase.find_by!(patient_id: 102, clinic_id: 1)
     snapshot = PmsReplica.read
     original = PmsReplica.method(:read)
-    PmsReplica.define_singleton_method(:read) do
+    PmsReplica.define_singleton_method(:read) do |**|
       StaffMember.where(id: 11).update_all(clinic_id: 5)
       snapshot
     end

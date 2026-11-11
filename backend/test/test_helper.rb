@@ -80,7 +80,7 @@ class Minitest::Test
 
   def with_replica(snapshot)
     original = PmsReplica.method(:read)
-    PmsReplica.define_singleton_method(:read) { snapshot }
+    PmsReplica.define_singleton_method(:read) { |**| snapshot }
     yield
   ensure
     PmsReplica.define_singleton_method(:read, original)
