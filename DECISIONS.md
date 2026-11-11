@@ -16,7 +16,7 @@ Looking at the supplied DB, I can quickly see a couple of things that should be 
 
 3. **Preferred language is often null:** default to English also handle Spanish I could have done more but chose just 2 to demonstrate I see the issue there.
 
-4. Names are just Demo Patient for all and I used the ID along with it this decision is simply for easier reviewing by you guys I figured a bunch of random names might be more annoying to follow while hopping around.
+4. **Patient naming convetion:** Names are just Demo Patient for all and I used the ID along with it this decision is simply for easier reviewing by you guys I figured a bunch of random names might be more annoying to follow while hopping around.
 
 ---
 
@@ -36,15 +36,22 @@ I went through the code myself because it's downright disrespectful to send this
 
 ---
 
-## Why I added a project-context map
+## Clarity
 
 Page 5 of the take-home assessment asks for clarity.
 
 > Clarity. Someone on our team could pick up your code and your notes next month and keep going.
 
-I added [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) so a reviewer can find the code, understand the choices I made, and see what changed.
+That someone might be me a few months from now, and you should always be kind to your future self.
 
-The map points to the notes and code already in the project.
+This exercise brought me back to a part of development I’ve always cared about: the craft of writing code that someone else can pick up, follow, and enjoy working with. I didnt want to have to memorise 1000s of lines of code to defend my work live infront of yall. Proper code should be easily readable and changeable where if you just picked it up for the first time you can understand it with minimul effort.
+
+After some time away from coding, I stepped back in and leaned heavily into AI. Lately, I’ve been focused on building AI systems, making them more capable, and testing how far I could push them. I spent a lot of time on the product and user experience, without slowing down enough to read the code underneath. This assignment exposed that blind spot in my workflow and AI harness.
+
+### The Solution:
+
+1. human reading rubric
+2. coding guide lines based on book
 
 ---
 
@@ -155,18 +162,6 @@ Before using them for real, somebody needs to check Apex's contracts, the pricin
 Cost is a real issue here. At 4000 appointments a day the messages add up fast and a system like this can end up costing a lot, especially if we end up with 1000+ locations.
 
 I've run into this before where something that's very tiny at first glance can become a massive bill at WeInfuse https://www.dynamsoft.com/  I believe was an example of one that got out of hand related to pdf scanning its been a couple years don't quote me on that.
-
----
-
-## What this exercise helped me see and how I'm using this week
-
-This assignment helped me notice a piece I had been missing. I was checking whether things worked and spending time on functionality, but I wasn’t giving the same attention to how another developer would understand and maintain them. That went unnoticed because I hadn’t needed to hand the code to another human. This exercise brought me back to a part of development I’ve always cared about: the craft of writing code that someone else can pick up, follow, and enjoy working with. That someone might be me a few months from now, and you should always be kind to your future self.
-
-After some time away from coding, I stepped back in and leaned heavily into AI. Lately, I’ve been focused on building AI systems, making them more capable, and testing how far I could push them. I spent a lot of time on the product & user experience and the results I could see, without spending enough time slowing down and reading the code underneath. This assignment exposed a weakness in my current workflow.
-
-Given that this assessment allowed for a full seven days, I decided to use the remaining time to review everything with AI and upgrade my evaluation harness and human-readability rubric. I could have submitted a functional version earlier, but taking this time was important to me because I haven't worked on a team since incorporating AI into my workflow.
-
-Readable code affects how long it takes a teammate to review a change, investigate a problem, or add a feature. I used the time to build a repeatable way to check that the code I hand off is easy to follow and change.
 
 ---
 
