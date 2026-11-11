@@ -133,7 +133,7 @@ The package contains application source, setup scripts, dependency lockfiles, te
 - [DECISIONS.md](DECISIONS.md): choices and tradeoffs.
 - [ARCHITECTURE.md](ARCHITECTURE.md): components, data flow, and states.
 - [AI_USAGE.md](AI_USAGE.md): tools, uses, and corrections.
-- [Human code-quality rubric](apex-human-code-quality-rubric-2026-11-06.md): code-review criteria.
+- [Human code-quality rubric](docs/ai-harness/apex-human-code-quality-rubric-2026-11-06.md): code-review criteria.
 - [Project context](PROJECT_CONTEXT.md) helps reviewers find code and decisions.
 - [Test performance audit](TEST_PERFORMANCE_AUDIT.md) records the test timings and run conditions.
 

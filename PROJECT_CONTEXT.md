@@ -14,7 +14,7 @@ This is a starting point. Follow the links for the details; it doesn't repeat th
 
 The package contains the app, setup instructions, and engineering notes. Run the commands from the extracted project root.
 
-Contributors should read [AGENTS.md](AGENTS.md) before making changes.
+Contributors should read [AGENTS.md](docs/ai-harness/AGENTS.md) before making changes.
 
 ## Where to find answers
 
@@ -24,7 +24,7 @@ Contributors should read [AGENTS.md](AGENTS.md) before making changes.
 | How does the current implementation fit together? | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | Why were these choices made? | [DECISIONS.md](DECISIONS.md) |
 | How was AI involved, and where did Josh challenge its work? | [AI_USAGE.md](AI_USAGE.md) |
-| What standard guides readability reviews? | [Human code-quality rubric](apex-human-code-quality-rubric-2026-11-06.md) |
+| What standard guides readability reviews? | [Human code-quality rubric](docs/ai-harness/apex-human-code-quality-rubric-2026-11-06.md) |
 | What did the weighted code-quality review find? | [Code quality history](docs/code-quality-history.md) |
 | Which paths reach which controller actions? | [Routes](backend/config/routes.rb) |
 | Where are the backend performance measurements? | [Test performance audit](TEST_PERFORMANCE_AUDIT.md) |

@@ -34,7 +34,7 @@ Josh plans to use the human code-quality rubric on future projects, beyond this 
 3. **Adversarial review.** Josh explicitly asked AI to challenge his choices and look for ways the system could fail, rather than assume the current design was correct or simply approve it.
 4. **Multi-agent review.** Josh used other agents to double-check implementations, proposed fixes, and earlier findings. Josh also asked one agent to verify another agent's criticism against the code.
 5. **Iterative refinement.** Josh repeated the build, review, correct, and verify cycle, including removing work that did not justify its complexity.
-6. **Rubric-guided evaluation.** Josh used the [human code-quality rubric](apex-human-code-quality-rubric-2026-11-06.md) to set a written standard for readability, maintainability, correctness, and proportion. Josh challenged high grades when the evidence did not support them.
+6. **Rubric-guided evaluation.** Josh used the [human code-quality rubric](docs/ai-harness/apex-human-code-quality-rubric-2026-11-06.md) to set a written standard for readability, maintainability, correctness, and proportion. Josh challenged high grades when the evidence did not support them.
 7. **Edge-case analysis.** Josh asked AI to investigate ambiguous replies, shared numbers, missing records, guardians, permissions, time zones, and other situations that could break the expected workflow.
 8. **Regression testing.** Josh used AI to help turn demonstrated defects into tests and check that corrections did not break existing behavior.
 9. **Performance benchmarking.** Josh used AI to help run and interpret scale checks, measure processing times, and verify that repeated reminder runs did not send duplicates.
@@ -141,7 +141,7 @@ These examples show how Josh evaluated AI suggestions, tested assumptions, and m
 
     Josh then asked whether the demonstrated database aggregation could use Active Record and chose live calculation instead of saved reports. He also questioned whether preloading every month's detail was necessary if the backend became fast enough. Codex replaced record-by-record appointment and issue counting with grouped Active Record queries, limited reply events to the patient events used by reporting, projected message links without constructing full models, and reused clinic time zones. Month selection still requests its detail. No reporting table, cache, worker, or dependency was added. Josh requested before/after measurements, completion of the deferred tests, and this record of his pushback. The measured scope and limitations are below.
 
-38. **Building review guides from the supplied books.** Josh asked Codex to turn selected passages into practical guidance for Rails and React. Codex drafted the guides and linked their review criteria to the relevant book passages and framework documentation. Josh directed Codex to make both checklists usable by an AI reviewer through source traces and executed checks, with unverified criteria marked explicitly. See the [Rails guide](Ruby-and-Rails-Coding-Guide.md) and [frontend guide](Frontend-Coding-Guide.md).
+38. **Building review guides from the supplied books.** Josh asked Codex to turn selected passages into practical guidance for Rails and React. Codex drafted the guides and linked their review criteria to the relevant book passages and framework documentation. Josh directed Codex to make both checklists usable by an AI reviewer through source traces and executed checks, with unverified criteria marked explicitly. See the [Rails guide](docs/ai-harness/Ruby-and-Rails-Coding-Guide.md) and [frontend guide](docs/ai-harness/Frontend-Coding-Guide.md).
 
 39. **Tracing Rails writes and the patient workspace.** Codex gave source reconciliation, reply handling, and staff actions distinct entry points and added request checks for what persists when a staff action is rejected after a successful source refresh. Codex also separated the backend and frontend directories and brought staff follow-up, appointment history, and local patient detail verification into one patient workspace. The contact workflow holds reminders when verified details conflict with the PMS. On the frontend, Codex traced delayed reads and uncertain writes, and added browser cases for preserving drafts and keeping feedback tied to the correct record.
 
@@ -191,7 +191,7 @@ Josh asked AI to help investigate reminder timing, vendor costs and agreements, 
 - [AWS eligible services](https://aws.amazon.com/compliance/hipaa-eligible-services-reference/)
 - [SendGrid policy](https://www.twilio.com/docs/sendgrid/ui/account-and-settings/hipaa-compliant)
 
-Josh asked for a human readability rubric informed by engineering guidance, then used its criteria to direct reviews and corrections. The [rubric](apex-human-code-quality-rubric-2026-11-06.md) is included with the submission. It evaluates reader effort, ownership of business rules, traceability, and ease of change.
+Josh asked for a human readability rubric informed by engineering guidance, then used its criteria to direct reviews and corrections. The [rubric](docs/ai-harness/apex-human-code-quality-rubric-2026-11-06.md) is included with the submission. It evaluates reader effort, ownership of business rules, traceability, and ease of change.
 
 ## Final readability review and corrections
 
