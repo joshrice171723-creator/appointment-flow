@@ -78,7 +78,9 @@ Docker Compose runs PostgreSQL, Rails, Redis with append-only persistence, and a
 
 Reminder policy uses fixed English/Spanish templates. Day 7 requests confirmation by SMS; unanswered SMS gets permitted email on day 6. Day 3 repeats SMS only with no reply. Day 1 is an informational reminder for confirmed visits and a YES/NO request for unconfirmed visits. The optional scale profile runs the same importer and batch against disposable databases; it does not expand the interactive seed.
 
-Reporting maps `complete` to completed, `broken` to rescheduled, and `unscheduled` to canceled under the documented demo assumptions. Past scheduled visits remain unknown. The calendar and follow-up details display the source provider name. The replica reader needs only the three supplied tables.
+Reporting maps `complete` to completed, `broken` to rescheduled, and `unscheduled` to canceled under the demo assumptions. The brief says staff sometimes break the old appointment when rescheduling. The supplied fields cannot distinguish all reschedules, late cancellations, and no-shows. Past scheduled visits remain unknown. The calendar and follow-up details display the source provider name. The replica reader needs only the three supplied tables.
+
+To measure no-show reduction, first agree with clinic staff on a reliable attendance outcome and validate it against PMS records. Then compare a reminder pilot with clinics or appointment groups that keep their usual process during the same period. Track no-shows per eligible appointment and separately track cancellations, delivery failures, and staff follow-up workload. The synthetic history demonstrates the reporting workflow.
 
 ## Reading the Rails code
 
