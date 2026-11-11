@@ -32,7 +32,7 @@ Contributors should read [AGENTS.md](AGENTS.md) before making changes.
 ## Recent decisions worth understanding
 
 - Database changes use Rails migrations, and sample data is built in Ruby. Old SQL-based demo databases must be rebuilt; their upgrade path was deliberately removed.
-- Controllers separate front-desk, patient, leadership, workspace-selection, and demo responsibilities. Shared request infrastructure lives in ApplicationController.
+- Controllers separate front-desk, patient, leadership, and workspace selection. ApplicationController handles shared request protection and errors. The write operations own their transactions.
 - Routes distinguish browser pages from API operations and group API paths by app area. Their organization should help a person find the responsible action.
 - Passing tests and AI rubric scores do not establish that Josh accepts the code's readability. His controller and route feedback continued after earlier rubric-driven changes.
 - The rubric evaluates whether a developer can find, follow, and change the code. Josh intends to reuse it on future projects with appropriate project-specific examples.

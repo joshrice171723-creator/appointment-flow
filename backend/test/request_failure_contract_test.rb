@@ -25,12 +25,6 @@ class RequestFailureContractTest < Minitest::Test
     assert_equal 200, last_response.status
   end
 
-  def cached_snapshot
-    Database.open do |db|
-      PmsSnapshot::COLUMNS.keys.to_h { |table| [table, db.exec("SELECT * FROM pms.#{table}").to_a] }
-    end
-  end
-
   def test_out_of_scope_staff_action_does_not_read_the_source
     entry = FollowUpCase.find_by!(patient_id: 102, clinic_id: 1)
     ClinicSetting.create!(clinic_id: 5, timezone: "America/Phoenix", sender: "+16025550100")
@@ -45,7 +39,7 @@ class RequestFailureContractTest < Minitest::Test
 
   def test_invalid_receipt_does_not_refresh_the_source
     enter("patient")
-    snapshot = cached_snapshot
+    snapshot = PmsReplica.read
     snapshot.fetch("clinics").first["name"] = "Must not import"
     SourceSync.where(id: 1).update_all(last_synced_at: 1.day.ago)
     with_replica(snapshot) do
@@ -59,7 +53,7 @@ class RequestFailureContractTest < Minitest::Test
     enter("desk", clinic: 1, staff: 11)
     entry = FollowUpCase.find_by!(patient_id: 102, clinic_id: 1)
     visit = Visit.current.find_by!(appointment_id: 102)
-    snapshot = cached_snapshot
+    snapshot = PmsReplica.read
     snapshot.fetch("appointments").find { |row| row.fetch("id") == 102 }["status"] = "complete"
     with_replica(snapshot) do
       post "/api/work/#{entry.id}", JSON.generate(outcome: "confirmed", version: entry.version)
@@ -76,9 +70,10 @@ class RequestFailureContractTest < Minitest::Test
     entry = FollowUpCase.find_by!(patient_id: 102, clinic_id: 1)
     post "/api/work/#{entry.id}", JSON.generate(outcome: "claim", version: entry.version)
     assert_equal 200, last_response.status
-    snapshot = cached_snapshot
+    snapshot = PmsReplica.read
     appointment = snapshot.fetch("appointments").find { |row| row.fetch("id") == 123 }
-    appointment["start_at"] += 1.hour
+    moved_start_at = Appointment.find(123).start_at + 1.hour
+    appointment["start_at"] = moved_start_at.strftime("%FT%T")
     visit = Visit.current.find_by!(appointment_id: 123)
     events_before = ActivityEvent.count
     with_replica(snapshot) do
@@ -86,7 +81,7 @@ class RequestFailureContractTest < Minitest::Test
     end
     assert_equal 409, last_response.status
     assert_equal "Choose an action and record what happened.", JSON.parse(last_response.body).fetch("error")
-    assert_equal appointment.fetch("start_at"), Appointment.find(123).start_at
+    assert_equal moved_start_at, Appointment.find(123).start_at
     assert visit.reload.current, "Reconciliation belongs to the rejected action transaction"
     assert_equal events_before, ActivityEvent.count
   end
@@ -94,7 +89,7 @@ class RequestFailureContractTest < Minitest::Test
   def test_access_is_checked_again_after_refresh
     enter("desk", clinic: 1, staff: 11)
     entry = FollowUpCase.find_by!(patient_id: 102, clinic_id: 1)
-    snapshot = cached_snapshot
+    snapshot = PmsReplica.read
     original = PmsReplica.method(:read)
     PmsReplica.define_singleton_method(:read) do
       StaffMember.where(id: 11).update_all(clinic_id: 5)

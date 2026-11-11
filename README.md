@@ -20,6 +20,8 @@ Stop with `docker compose down`; data persists in a volume. To intentionally dis
 
 ## Try the workflow
 
+Start with the reminder, reply, and staff follow-up below. That is the main walkthrough. Patient detail verification is there for contact problems that block outreach. Leadership gets an aggregate comparison across the two example clinics. The interactive demo uses local message delivery. The optional 60-clinic scale fixture runs separately.
+
 Use a fresh stack with the default assessment seed. The reminder for this walkthrough is already in the simulated inbox, including outside the send window.
 
 1. Open **Front desk**, select **Austin** and **Taylor Morgan**, set **Follow-up type** to **No reply**, and open the seeded upcoming item under **Needs attention**. Note the Demo Patient ID and the appointment. The November 10 seed uses Demo Patient 654 and Appointment #678. Fresh setups on other dates can assign different numbers. In **Patient**, select **Austin**, choose that patient, and open their seeded reminder under **Text messages**. The initial reminder contains `Reply YES to confirm or NO for help.`
@@ -27,13 +29,7 @@ Use a fresh stack with the default assessment seed. The reminder for this walkth
 3. Return to **Front desk** and reopen the same patient under **Needs attention**. **Follow-up items** shows the actual reply and its possible appointments in one review task. **Activity log** shows the original reminder and reply. The PMS booking stays scheduled.
 4. Choose **Assign to me**, then **Record follow-up**. Select the reply item and **Applies to selected appointments**, choose the appointment, and add a note explaining the clarification. Save, then record **Contact attempted (keep open)** against the resulting appointment follow-up item. The case stays open and both notes appear in activity. Use **Still unclear (keep open)** when the reply cannot yet be matched. To compare recorded outcomes across clinics, open **Apex leadership** from Workspaces.
 
-The local assessment starts with a September 2026 baseline and an October 1 reminder launch. The replica generates missing baseline appointments. Setup replays the closed months through the normal local sender, reply handler, and staff actions. Patients reply with YES, decline, ask for help, or leave the reminder unanswered. Staff claim and resolve replies that need review. Setup preserves existing patient workflow records and only backfills patients without prior visit records. The app continues with the ordinary worker for the current month.
-
-Operations reports individual messages sent, visits that received a matched reply, and visits patients confirmed by YES. Counts are grouped by appointment month. September has appointment outcomes without reminder activity.
-
-Each clinic has its own monthly outcome summary. Reports are calculated on demand with Active Record aggregates; changing months requests fresh detail. No report snapshots or reporting cache are stored. The measured before/after results and run conditions are recorded in [AI_USAGE.md](AI_USAGE.md#leadership-report-performance-evidence).
-
-Setup generates named synthetic patients and appointment data in the PMS replica. It replays staff appointment outcomes for October and early November and creates open tasks on upcoming visits. The contact policy determines the task from the data and messaging rules. Recording an attempt leaves the task open. Confirming, rescheduling, or canceling records an outcome for that appointment in Appointment Flow. The PMS and its patient details remain read-only. Operations reports appointment outcomes recorded on contact holds separately from other closures.
+Setup seeds a September 2026 baseline and replays reminder activity from the October 1 launch through the local sender, reply handler, and staff actions. It preserves existing patient workflow records. The worker handles current work. Leadership groups message, reply, confirmation, and outcome counts by appointment month. September shows appointment outcomes before reminder activity began. [Reporting measurements](AI_USAGE.md#leadership-report-performance-evidence)
 
 The assessment assumes messaging permission is granted until revoked. Import creates SMS/email grants for new patient/clinic pairs at messaging-enabled clinics and preserves revocations and opt-outs. The supplied PMS schema has no consent fields. Guardian authorization is separate and import never grants it automatically.
 

@@ -100,7 +100,7 @@ Reporting maps `complete` to completed, `broken` to rescheduled, and `unschedule
 | Case/calendar reply presentation | `Visit#latest_patient_reply` → `AppointmentSerializer` → `frontend/src/shared/format.js` |
 | Bounded reply examples | `test/reply_test.rb` |
 
-For an appointment page, trace controller access checks → `AppointmentsQuery` → appointment/visit models → `AppointmentSerializer` → React. For reconciliation, trace `ReconcileAppointments#for_clinic` → `Appointment.needing_reconciliation` → `ReconcileAppointments#reconcile_appointment`. The old visit is retired under a database lock before a replacement revision is created. Patient, clinic, and time changes require a new confirmation; provider and duration edits do not.
+For an appointment page, trace controller access checks → `AppointmentsQuery` → appointment/visit models → `AppointmentSerializer` → React. For reconciliation, start at `ReconcileAppointments#for_clinic`. It selects changed and upcoming appointments through `Appointment.needing_reconciliation`, takes the appointment locks together, and reloads the current visits under those locks. It retires obsolete revisions and validates replacements before inserting them together. Patient, clinic, and time changes require a new confirmation; provider and duration edits do not.
 
 Runtime models connect only to the application database. `PmsRecord` marks source-cache models read-only for ordinary model writes, while the transactional importer uses bulk SQL to update that cache. `PmsReplica` reads the separate source using its SELECT-only role. The database session shares one connection between SQL and Active Record; provisioning uses a separate admin connection.
 
@@ -115,7 +115,7 @@ ReceiveReply owns the reply transaction. It reloads the sent receipt and selects
 
 These transaction guarantees apply to the fake adapter. A real provider cannot undo a delivered message when our database rolls back; a production adapter needs a durable delivery/reconciliation design.
 
-The report reads appointments in batches and counts the supplied statuses in Ruby. Sent-message history is keyed by appointment, patient, clinic, and original time, so moving an appointment does not move its historical replies. The scale command measures this read too; retained history increases its cost.
+The report groups appointment status counts in PostgreSQL through Active Record and combines them with outreach and follow-up totals. Sent-message history is keyed by appointment, patient, clinic, and original time, so moving an appointment does not move its historical replies. The scale command measures this read too; retained history increases its cost.
 
 Rails migrations own table definitions and version history. Ruby seeds build the synthetic records and walkthrough history. SQL remains at PostgreSQL-specific boundaries: database/account permissions, the separate SELECT-only reader, bulk cache import, concurrency locks, database-clock freshness, and the isolated scale fixture. Controllers, screen queries, reply matching, and follow-up operations use model records.
 
