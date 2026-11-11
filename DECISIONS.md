@@ -34,10 +34,10 @@ After some time away from coding, I stepped back in and leaned heavily into AI. 
 
 I went through the code myself because it's downright disrespectful to send this off and expect y'all to read it if I hadn't; plus, I need to be able to defend it. It worked, but it was the worst thing ever to read; it wasn't clean, not to my standards. My first approach was to ask for specific improvements. I decided the first approach wasn't good enough and time consuming, so I had AI help me build a rubric for human readability, guided by people in the industry I respect, such as Sandi Metz. Back at WeInfuse, I used to quote a few of Sandi Metz’s programming mantras.
 
-### The Solution:
+### The solution
 
-1. human reading rubric
-2. coding guide lines based on book
+1. A rubric for reviewing code readability.
+2. Coding guidelines informed by the books.
 
 ---
 
