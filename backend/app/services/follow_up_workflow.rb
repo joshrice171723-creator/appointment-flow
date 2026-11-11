@@ -78,6 +78,12 @@ class FollowUpWorkflow
     finish_cases(visit.clinic_id)
   end
 
+  def close_after_confirmation(visit, actor:, event_kind:)
+    codes = %w[no_response delivery]
+    codes << "contact" unless preserve_contact_hold_on_confirmation?(visit)
+    close_visit_follow_ups(visit, "The appointment was confirmed.", codes: codes, actor: actor, kind: event_kind)
+  end
+
   def preserve_contact_hold_on_confirmation?(visit)
     ContactPolicy.new(now).verification_conflict?(visit)
   end

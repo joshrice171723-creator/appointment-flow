@@ -121,6 +121,7 @@ class ReceiveReply
 
   def confirm_reply(visit, text, receipt:, request_key:)
     visit.confirm!(actor: "Patient", at: @now)
+    @follow_ups.close_after_confirmation(visit, actor: "Patient", event_kind: "confirmation")
     record_reply("confirmation", text, visit_id: visit.id, receipt: receipt, request_key: request_key)
     true
   rescue ReminderFlow::Conflict

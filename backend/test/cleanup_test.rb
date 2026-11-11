@@ -33,15 +33,15 @@ class CleanupTest < Minitest::Test
         staff = StaffMember.find(11)
         source_before = visit.patient.attributes
         RecordFollowUp.new(version: follow_up.version, outcome: "claim")
-          .record_prepared(follow_up: follow_up, staff: staff, now: flow.now)
+          .record_action_on_reconciled_case(follow_up: follow_up, staff: staff, now: flow.now)
         RecordFollowUp.new(version: follow_up.reload.version, outcome: "attempted",
           issue_id: contact_issue.id, note: "Tried to reach the patient.")
-          .record_prepared(follow_up: follow_up, staff: staff, now: flow.now)
+          .record_action_on_reconciled_case(follow_up: follow_up, staff: staff, now: flow.now)
         assert_nil contact_issue.reload.resolved_at
 
         RecordFollowUp.new(version: follow_up.reload.version, outcome: "confirmed",
           issue_id: contact_issue.id, note: "Confirmed in person.")
-          .record_prepared(follow_up: follow_up, staff: staff, now: flow.now)
+          .record_action_on_reconciled_case(follow_up: follow_up, staff: staff, now: flow.now)
         flow.run(1)
         assert contact_issue.reload.resolved_at
         assert_equal "confirmed", contact_issue.resolution_event.kind

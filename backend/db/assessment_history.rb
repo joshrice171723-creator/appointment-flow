@@ -116,7 +116,7 @@ class AssessmentHistory
       if issue.reply_event_id
         result = RecordFollowUp.new(outcome: "clarified", version: follow_up.reload.version,
           issue_id: issue.id, note: note, appointment_ids: [visit.appointment_id])
-          .record_prepared(follow_up: follow_up, staff: staff, now: at)
+          .record_action_on_reconciled_case(follow_up: follow_up, staff: staff, now: at)
         raise ReminderFlow::Conflict, result.fetch(:error) if result.key?(:error)
         issue = follow_up.issues.open.find_by!(visit_id: visit.id, code: "patient", reply_event_id: nil)
       end
@@ -126,7 +126,7 @@ class AssessmentHistory
 
   def record_action(follow_up, staff, at, outcome, issue_id: nil, note: nil)
     action = RecordFollowUp.new(outcome: outcome, version: follow_up.reload.version, issue_id: issue_id, note: note)
-    result = action.record_prepared(follow_up: follow_up, staff: staff, now: at)
+    result = action.record_action_on_reconciled_case(follow_up: follow_up, staff: staff, now: at)
     raise ReminderFlow::Conflict, result.fetch(:error) if result.key?(:error)
   end
 end

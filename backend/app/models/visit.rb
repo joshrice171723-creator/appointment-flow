@@ -94,22 +94,15 @@ class Visit < ApplicationRecord
   end
 
   def confirm!(actor:, at:, agreement: false)
-    unless confirmable_at?(at)
-      raise ReminderFlow::Conflict, "The appointment changed or is no longer available. Review it before confirming."
-    end
-
     with_lock do
+      unless confirmable_at?(at)
+        raise ReminderFlow::Conflict, "The appointment changed or is no longer available. Review it before confirming."
+      end
+
       self.confirmed_at ||= at
       self.confirmed_by ||= actor
       self.agreed_at = at if agreement
       save!
-      workflow = FollowUpWorkflow.new(now: at)
-      codes = %w[no_response delivery]
-      codes << "contact" unless workflow.preserve_contact_hold_on_confirmation?(self)
-      workflow.close_visit_follow_ups(
-        self, "The appointment was confirmed.", codes: codes,
-        actor: actor, kind: actor == "Patient" ? "confirmation" : "confirmed"
-      )
     end
   end
 end

@@ -27,13 +27,13 @@ class RecordFollowUp
         now = Time.current
         ReconcileAppointments.new(now: now).for_case(current_case)
         # A returned conflict commits reconciliation. An exception rolls it back.
-        record_prepared(follow_up: current_case, staff: staff, now: now)
+        record_action_on_reconciled_case(follow_up: current_case, staff: staff, now: now)
       end
     end
   end
 
   # Assessment replay supplies its own appointment state and observation time.
-  def record_prepared(follow_up:, staff:, now:)
+  def record_action_on_reconciled_case(follow_up:, staff:, now:)
     follow_up.with_lock do
       if follow_up.changed_for_staff?(staff, version: @version.to_i)
         next { error: "This case changed. Refresh it before acting." }
@@ -133,7 +133,8 @@ class RecordFollowUp
 
     if @outcome == "confirmed"
       visit.confirm!(actor: staff.name, at: now, agreement: true)
-      # Confirmation can close issues and advance this case's version.
+      workflow.close_after_confirmation(visit, actor: staff.name, event_kind: "confirmed")
+      # Closing issues can advance this case's version.
       follow_up.reload
     end
     event_id = ActivityEvent.record(

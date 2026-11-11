@@ -20,7 +20,7 @@ class FollowUpContactHistoryTest < Minitest::Test
 
     result = RecordFollowUp.new(outcome: "confirmed", version: follow_up.version,
       issue_id: issue.id, note: "The patient confirmed the appointment.")
-      .record_prepared(follow_up: follow_up, staff: staff, now: TEST_NOW)
+      .record_action_on_reconciled_case(follow_up: follow_up, staff: staff, now: TEST_NOW)
 
     assert_equal "Follow-up saved.", result.fetch(:message)
     assert visit.reload.confirmed_at

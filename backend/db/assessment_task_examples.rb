@@ -293,7 +293,7 @@ class AssessmentTaskExamples
     end
     actions.each do |action|
       result = RecordFollowUp.new(version: follow_up.reload.version, **action)
-        .record_prepared(follow_up: follow_up, staff: staff, now: at)
+        .record_action_on_reconciled_case(follow_up: follow_up, staff: staff, now: at)
       raise ReminderFlow::Conflict, result.fetch(:error) if result.key?(:error)
     end
   end
