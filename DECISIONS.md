@@ -28,13 +28,13 @@ Page 5 of the take-home assessment asks for clarity.
 
 That someone might be me a few months from now, and you should always be kind to your future self.
 
-This exercise brought me back to a part of development I’ve always cared about: the craft of writing code that someone else can pick up, follow, and enjoy working with. I didnt want to have to memorise 1000s of lines of code to defend my work live infront of yall. Proper code should be easily readable and changeable where if you just picked it up for the first time you can understand it with minimul effort.
+This exercise brought me back to a part of development I’ve always cared about: the craft of writing code that someone else can pick up, follow, and enjoy working with. I didn't want to have to memorize 1000s of lines of code to defend my work live in front of y'all. Proper code should be easily readable and changeable where if you just picked it up for the first time you can understand it with minimal effort.
 
 After some time away from coding, I stepped back in and leaned heavily into AI. Lately, I’ve been focused on building AI systems, making them more capable, and testing how far I could push them. I spent a lot of time on the product and user experience, without slowing down enough to read the code underneath. This assignment exposed that blind spot in my workflow and AI harness.
 
-I went through the code myself because it's downright disrespectful to send this off and expect y'all to read it if I hadn't; plus, I need to be able to defend it. It worked, but it was the worst thing ever to read; it wasn't clean, not to my standards. My first approach was to ask for specific improvements. I decided the first approach wasn't good enough and time consuming, so I had AI help me build a rubric for human readability, guided by people in the industry I respect, such as Sandi Metz. Back at WeInfuse, I used to quote a few of Sandi Metz’s programming mantras.
+I went through the code myself because it's downright disrespectful to send this off and expect y'all to read it if I hadn't; plus, I need to be able to defend it. It worked, but it was the worst thing ever to read; it wasn't clean, not to my standards. My first approach was to ask for specific improvements. I decided the first approach wasn't good enough and time-consuming, so I had AI help me build a rubric for human readability, guided by people in the industry I respect, such as Sandi Metz. Back at WeInfuse, I used to quote a few of Sandi Metz’s programming mantras.
 
-### The solution
+### The Solution:
 
 1. A rubric for reviewing code readability.
 2. Coding guidelines informed by the books.
@@ -151,14 +151,12 @@ I've run into this before where something that's very tiny at first glance can b
 
 ---
 
-## If I had another week I would
+## If I Had Another Week I Would
 
-1. I’d use the extra week to make this smaller. Y’all specifically asked for proportion,
+1. **I’d spend more time refining the coding guide I built for my AI harness.** I wanted human readability to be something I deliberately reviewed alongside whether the code worked. I used books like *Eloquent Ruby*, *Practical Object-Oriented Design in Ruby*, and *99 Bottles of OOP* to give that review a foundation.
 
-2. I’d spend more time refining the coding guide I built for my AI harness. I wanted human readability to be something I deliberately reviewed alongside whether the code worked. I used books like Eloquent Ruby, Practical Object-Oriented Design in Ruby, and 99 Bottles of OOP to give that review a foundation.
-
-Given the time available, I had AI gather guidance and references across the chapters to get broad coverage quickly. That gave me a starting point, but the current guide is too large. I’d like to go through the books chapter by chapter myself, cherry-pick the principles I actually want in my workflow, and check the older advice against current Ruby and Rails practices. Some guidance may need updating or may simply not fit how I want to build. I want a smaller guide where I understand and can explain why each rule earned its place.
+Given the time available, I had AI gather guidance across the chapters to get broad coverage quickly. That gave me a starting point, but the current guide is too large. I’d like to go through the books chapter by chapter myself, cherry-pick the principles I actually want in my workflow, and check the older advice against current Ruby and Rails practices. I want a smaller, sharper guide where I understand and can explain why each rule earned its place.
 
 My harness hadn’t already included this level of review because I’ve been working independently since incorporating AI into my workflow. I hadn’t had the same need to hand code to teammates for review and maintenance. This exercise exposed that gap and gave me a concrete way to improve it.
 
-I also want to thank y'all for this exercise. It helped me identify something worth improving in how I work.
+Thank y'all again for this exercise. It gave me a concrete way to improve how I build.
