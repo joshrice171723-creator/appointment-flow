@@ -3,7 +3,7 @@ const { test, expect } = require('@playwright/test');
 test('home page shows the card order', async ({ page }) => {
   await page.goto('/');
   const headings = page.locator('.workspace-grid .workspace-card h2');
-  await expect(headings).toHaveText(['Apex leadership', 'Front desk', 'Patient']);
+  await expect(headings).toHaveText(['Front desk', 'Apex leadership', 'Patient']);
   for (const heading of await headings.all()) await expect(heading).toBeVisible();
 });
 

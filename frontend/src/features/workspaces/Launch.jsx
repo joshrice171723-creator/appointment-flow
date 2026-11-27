@@ -21,23 +21,6 @@ export default function Launch() {
   return (
     <Frame area="launch" page={page} title="Workspaces">
       <div className="workspace-grid">
-        <section className="workspace-card leadership-entry">
-          <h2>Apex leadership</h2>
-          <p><strong>No PHI. Aggregated data only.</strong></p>
-          <div className="entry-stat">
-            <strong>
-              {page.data?.reporting_clinic_count}
-              <span>clinics</span>
-            </strong>
-          </div>
-          <button
-            className="primary wide"
-            disabled={!page.canSubmit}
-            onClick={() => page.submit('/enter', { workspace: 'apex' })}
-          >
-            Open Apex leadership <span aria-hidden="true">→</span>
-          </button>
-        </section>
         <section className="workspace-card">
           <h2>Front desk</h2>
           <p>Review appointments and follow up with patients.</p>
@@ -75,6 +58,23 @@ export default function Launch() {
               Open front desk <span aria-hidden="true">→</span>
             </button>
           </form>
+        </section>
+        <section className="workspace-card leadership-entry">
+          <h2>Apex leadership</h2>
+          <p><strong>No PHI. Aggregated data only.</strong></p>
+          <div className="entry-stat">
+            <strong>
+              {page.data?.reporting_clinic_count}
+              <span>clinics</span>
+            </strong>
+          </div>
+          <button
+            className="primary wide"
+            disabled={!page.canSubmit}
+            onClick={() => page.submit('/enter', { workspace: 'apex' })}
+          >
+            Open Apex leadership <span aria-hidden="true">→</span>
+          </button>
         </section>
         <section className="workspace-card patient-entry">
           <h2>Patient</h2>
