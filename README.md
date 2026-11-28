@@ -55,6 +55,8 @@ powershell -ExecutionPolicy Bypass -File .\start.ps1
 
 The launcher starts the Docker stack, including Sidekiq and Redis. Set `PORT` to choose a different web port.
 
+For an embedded development preview, set `PREVIEW_PARENT_PORT` to the workspace's HTTP port on `127.0.0.1` before startup. Leave it unset for same-origin framing.
+
 For Linux or WSL development outside Docker, install Ruby 3.4, Node.js, PostgreSQL 17, and Redis 7+. From `frontend/`, run `npm ci` and `npm run build` to build browser assets into `backend/public/`. From `backend/`, run `bundle install` and `bundle exec ruby bin/setup.rb` with `APP_ADMIN_URL`, `PMS_ADMIN_URL`, `DENTAL_DATABASE_URL`, and `PMS_READER_URL` configured. Set `CLINIC_SETUP_FILE` to the absolute path of your clinic configuration. Then start Rails and the worker in separate terminals:
 
 ```sh

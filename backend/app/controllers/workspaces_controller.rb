@@ -1,5 +1,11 @@
 class WorkspacesController < ApplicationController
   def index
+    if Rails.env.development?
+      port = Integer(ENV["PREVIEW_PARENT_PORT"], 10, exception: false)
+      if port && (1..65535).cover?(port)
+        response.set_header("Content-Security-Policy", "frame-ancestors 'self' http://127.0.0.1:#{port}")
+      end
+    end
     render html: <<~HTML.html_safe
       <!doctype html><html lang="en"><head><meta charset="utf-8">
       <meta name="viewport" content="width=device-width,initial-scale=1">

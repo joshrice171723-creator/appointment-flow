@@ -37,6 +37,7 @@ services:
     ports:
       - "127.0.0.1:${PORT:-8174}:8174"
     environment:
+      PREVIEW_PARENT_PORT: "${PREVIEW_PARENT_PORT:-}"
       ASSESSMENT_REMINDERS_START: *assessment_start
       PMS_READER_URL: postgresql://pms_reader:local-reader@db/apex_replica
       DENTAL_DATABASE_URL: postgresql://flow_app:local-app@db/apex_flow
